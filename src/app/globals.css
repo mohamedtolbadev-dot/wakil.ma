@@ -1,10 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&family=Roboto:wght@300;400;500;700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 @import "tailwindcss";
 
 @theme {
-  --font-sans: Roboto, Arial, sans-serif;
-  --font-arabic: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+  /* Inter أولاً للاتيني والأرقام، وCairo يتفعل أوتوماتيكياً للحروف العربية */
+  --font-sans:   "Inter", "Cairo", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-arabic: "Inter", "Cairo", system-ui, "Segoe UI", Tahoma, sans-serif;
+  --font-heading: "Inter", "Cairo", system-ui, sans-serif;
 
   --color-brand-50:  #FFFFFF;
   --color-brand-100: #E4CFFB;
@@ -22,31 +24,17 @@
 }
 
 @theme inline {
-  --color-background:         hsl(var(--background));
-  --color-foreground:         hsl(var(--foreground));
-  --color-card:               hsl(var(--card));
-  --color-card-foreground:    hsl(var(--card-foreground));
-  --color-primary:            hsl(var(--primary));
-  --color-primary-foreground: hsl(var(--primary-foreground));
-  --color-secondary:          hsl(var(--secondary));
+  --color-background:           hsl(var(--background));
+  --color-foreground:           hsl(var(--foreground));
+  --color-card:                 hsl(var(--card));
+  --color-card-foreground:      hsl(var(--card-foreground));
+  --color-primary:              hsl(var(--primary));
+  --color-primary-foreground:   hsl(var(--primary-foreground));
+  --color-secondary:            hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
-  --color-muted:              hsl(var(--muted));
-  --color-muted-foreground:   hsl(var(--muted-foreground));
-  --color-border:             hsl(var(--border));
-}
-
-/* ───────── خط عربي مخصص يعمل على أي نص عربي فقط ─────────
-   unicode-range يجعل المتصفح يستخدم IBM Plex للحروف العربية
-   وRoboto للحروف اللاتينية والأرقام داخل نفس الجملة */
-@font-face {
-  font-family: "App Sans";
-  src: local("Roboto");
-  unicode-range: U+0000-05FF, U+2000-206F, U+20A0-20CF;
-}
-@font-face {
-  font-family: "App Sans";
-  src: local("IBM Plex Sans Arabic");
-  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+  --color-muted:                hsl(var(--muted));
+  --color-muted-foreground:     hsl(var(--muted-foreground));
+  --color-border:               hsl(var(--border));
 }
 
 :root {
@@ -103,10 +91,9 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* الخط الأساسي: IBM Plex للعربي + Roboto للباقي، في كل مكان */
   .dashboard-layout,
   .dashboard-layout[dir="rtl"] {
-    font-family: "IBM Plex Sans Arabic", var(--font-heading), "Montserrat", "Montserrat Fallback", Roboto, sans-serif;
+    font-family: var(--font-heading);
   }
 
   h1 { font-size: 24px; font-weight: 700; line-height: 1.15; letter-spacing: -0.03em; }
@@ -139,7 +126,7 @@
     font-feature-settings: "tnum" 1;
   }
 
-  /* ───────── النص العربي: أبيَن وأوضح ───────── */
+  /* ───────── النص العربي: أوضح وأبيَن ───────── */
   :lang(ar),
   [dir="rtl"],
   [dir="auto"],
@@ -147,28 +134,28 @@
   .chat-bubble,
   .message-text {
     font-family: var(--font-arabic);
-    letter-spacing: 0 !important;      /* العربية لا تقبل تباعد الحروف */
+    letter-spacing: 0 !important;      /* العربية ما كتقبلش تباعد الحروف */
     word-spacing: 0.02em;
     font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
-    -webkit-font-smoothing: auto;      /* أوضح للعربي من antialiased */
+    -webkit-font-smoothing: auto;
   }
 
   :lang(ar) p, :lang(ar) span, :lang(ar) li,
   [dir="rtl"] p, [dir="rtl"] span, [dir="rtl"] li,
   [dir="auto"], .chat-bubble, .message-text {
-    font-size: 15.5px;                 /* الحروف العربية تبدو أصغر فنرفعها */
-    line-height: 1.9;
-    font-weight: 500;                  /* وزن أثقل = وضوح أعلى */
-    color: hsl(var(--foreground));     /* بدل الرمادي الباهت */
+    font-size: 15px;                   /* Cairo كيبان كبير شوية */
+    line-height: 1.85;
+    font-weight: 500;
+    color: hsl(var(--foreground));
   }
 
-  /* نص المعاينة في بطاقة القائمة (كان رمادياً باهتاً) */
+  /* نص المعاينة في بطاقة القائمة */
   .conversation-preview,
   [class*="text-muted"]:lang(ar),
   [dir="rtl"] [class*="text-muted"] {
     color: hsl(240 5% 30%);
     font-weight: 400;
-    font-size: 14.5px;
+    font-size: 14px;
   }
 
   :lang(ar) h1, [dir="rtl"] h1 { font-weight: 700; font-size: 26px; line-height: 1.5; }
