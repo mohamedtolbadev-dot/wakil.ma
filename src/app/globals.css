@@ -4,6 +4,7 @@
 
 @theme {
   --font-sans: Roboto, Arial, sans-serif;
+  --font-arabic: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
 
   --color-brand-50:  #FFFFFF;
   --color-brand-100: #E4CFFB;
@@ -32,6 +33,20 @@
   --color-muted:              hsl(var(--muted));
   --color-muted-foreground:   hsl(var(--muted-foreground));
   --color-border:             hsl(var(--border));
+}
+
+/* ───────── خط عربي مخصص يعمل على أي نص عربي فقط ─────────
+   unicode-range يجعل المتصفح يستخدم IBM Plex للحروف العربية
+   وRoboto للحروف اللاتينية والأرقام داخل نفس الجملة */
+@font-face {
+  font-family: "App Sans";
+  src: local("Roboto");
+  unicode-range: U+0000-05FF, U+2000-206F, U+20A0-20CF;
+}
+@font-face {
+  font-family: "App Sans";
+  src: local("IBM Plex Sans Arabic");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
 }
 
 :root {
@@ -88,28 +103,16 @@
     text-rendering: optimizeLegibility;
   }
 
-  .dashboard-layout {
-    font-family: var(--font-heading), "Montserrat", "Montserrat Fallback", sans-serif;
-  }
-
+  /* الخط الأساسي: IBM Plex للعربي + Roboto للباقي، في كل مكان */
+  .dashboard-layout,
   .dashboard-layout[dir="rtl"] {
-    font-family: "IBM Plex Sans Arabic", var(--font-heading), "Montserrat", "Montserrat Fallback", sans-serif;
+    font-family: "IBM Plex Sans Arabic", var(--font-heading), "Montserrat", "Montserrat Fallback", Roboto, sans-serif;
   }
 
   h1 { font-size: 24px; font-weight: 700; line-height: 1.15; letter-spacing: -0.03em; }
   h2 { font-size: 19px; font-weight: 600; line-height: 1.2;  letter-spacing: -0.02em; }
   h3 { font-size: 16px; font-weight: 600; line-height: 1.3;  letter-spacing: -0.015em; }
   h4, h5, h6 { font-weight: 500; line-height: 1.35; letter-spacing: -0.01em; }
-
-  /* العربية: بلا letter-spacing سالب */
-  :lang(ar) h1, [dir="rtl"] h1,
-  :lang(ar) h2, [dir="rtl"] h2,
-  :lang(ar) h3, [dir="rtl"] h3,
-  :lang(ar) h4, [dir="rtl"] h4,
-  :lang(ar) h5, [dir="rtl"] h5,
-  :lang(ar) h6, [dir="rtl"] h6 {
-    letter-spacing: 0;
-  }
 
   p, span, li, td, th {
     font-size: 14px;
@@ -134,5 +137,51 @@
   [class*="font-semibold"] {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1;
+  }
+
+  /* ───────── النص العربي: أبيَن وأوضح ───────── */
+  :lang(ar),
+  [dir="rtl"],
+  [dir="auto"],
+  .arabic,
+  .chat-bubble,
+  .message-text {
+    font-family: var(--font-arabic);
+    letter-spacing: 0 !important;      /* العربية لا تقبل تباعد الحروف */
+    word-spacing: 0.02em;
+    font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+    -webkit-font-smoothing: auto;      /* أوضح للعربي من antialiased */
+  }
+
+  :lang(ar) p, :lang(ar) span, :lang(ar) li,
+  [dir="rtl"] p, [dir="rtl"] span, [dir="rtl"] li,
+  [dir="auto"], .chat-bubble, .message-text {
+    font-size: 15.5px;                 /* الحروف العربية تبدو أصغر فنرفعها */
+    line-height: 1.9;
+    font-weight: 500;                  /* وزن أثقل = وضوح أعلى */
+    color: hsl(var(--foreground));     /* بدل الرمادي الباهت */
+  }
+
+  /* نص المعاينة في بطاقة القائمة (كان رمادياً باهتاً) */
+  .conversation-preview,
+  [class*="text-muted"]:lang(ar),
+  [dir="rtl"] [class*="text-muted"] {
+    color: hsl(240 5% 30%);
+    font-weight: 400;
+    font-size: 14.5px;
+  }
+
+  :lang(ar) h1, [dir="rtl"] h1 { font-weight: 700; font-size: 26px; line-height: 1.5; }
+  :lang(ar) h2, [dir="rtl"] h2 { font-weight: 700; font-size: 21px; line-height: 1.5; }
+  :lang(ar) h3, [dir="rtl"] h3 { font-weight: 600; font-size: 17.5px; line-height: 1.5; }
+  :lang(ar) h4, [dir="rtl"] h4,
+  :lang(ar) h5, [dir="rtl"] h5,
+  :lang(ar) h6, [dir="rtl"] h6 { font-weight: 600; letter-spacing: 0; }
+
+  :lang(ar) button, :lang(ar) label, :lang(ar) input, :lang(ar) textarea,
+  [dir="rtl"] button, [dir="rtl"] label, [dir="rtl"] input, [dir="rtl"] textarea {
+    font-family: var(--font-arabic);
+    font-size: 15px;
+    font-weight: 600;
   }
 }
