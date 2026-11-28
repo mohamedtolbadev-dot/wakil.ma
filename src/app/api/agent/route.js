@@ -9,6 +9,7 @@ import { decryptAgentSecrets, encryptSecret } from "@/lib/secretCrypto"
 
 const ALLOWED_AGENT_LANGUAGES = new Set(["auto", "darija", "arabic", "french"])
 const ALLOWED_REPLY_DELAY_MODES = new Set(["instant", "short", "natural", "custom"])
+const ALLOWED_WA_PROVIDERS = new Set(["meta", "twilio"])
 
 function clampReplyDelaySeconds(value) {
   const number = Number(value)
@@ -34,6 +35,13 @@ function normalizeReplyDelay({ mode, minSeconds, maxSeconds }) {
   }
 
   return { replyDelayMode: "instant", replyDelayMinSeconds: 0, replyDelayMaxSeconds: 0 }
+}
+
+function normalizeTwilioPhone(value) {
+  return String(value || "")
+    .trim()
+    .replace(/^whatsapp:/i, "")
+    .replace(/\s+/g, "")
 }
 
 export async function GET(request) {
@@ -68,7 +76,9 @@ export async function PUT(request) {
     const {
       name, domain, style, language,
       isActive, instructions, productInstructions,
-      whatsappPhoneId, whatsappToken, waProvider,
+      whatsappPhoneId, whatsappToken,
+      waProvider,
+      twilioAccountSid, twilioAuthToken, twilioPhoneNumber,
       selectedProductId,
       workHoursEnabled, workStart, workEnd, offlineMessage,
       welcomeMessage, postSaleMessage,
@@ -86,7 +96,7 @@ export async function PUT(request) {
       return errorResponse("لغة الوكيل غير مدعومة", 400)
     }
 
-    if (waProvider !== undefined && !["meta", "twilio"].includes(waProvider)) {
+    if (waProvider !== undefined && !ALLOWED_WA_PROVIDERS.has(waProvider)) {
       return errorResponse("مزود واتساب غير مدعوم", 400)
     }
 
@@ -125,6 +135,13 @@ export async function PUT(request) {
         ...(whatsappPhoneId !== undefined && { whatsappPhoneId }),
         ...(whatsappToken !== undefined && { whatsappToken: encryptSecret(whatsappToken) }),
         ...(waProvider !== undefined && { waProvider }),
+        ...(twilioAccountSid !== undefined && { twilioAccountSid: String(twilioAccountSid).trim() || null }),
+        ...(twilioAuthToken !== undefined && {
+          twilioAuthToken: twilioAuthToken ? encryptSecret(String(twilioAuthToken).trim()) : null,
+        }),
+        ...(twilioPhoneNumber !== undefined && {
+          twilioPhoneNumber: normalizeTwilioPhone(twilioPhoneNumber) || null,
+        }),
         ...(selectedProductId !== undefined && {
           selectedProductId: selectedProductId || null
         }),
