@@ -593,7 +593,7 @@ function ProductCard({ product, onDetails, onEdit, onToggle, onDelete, onNotify,
           )}
         </div>
         <div className="flex items-baseline gap-2">
-          <p className="text-[15px] font-bold text-brand-600 tabular-nums">
+          <p className="text-[15px] font-bold text-accent-500 tabular-nums">
             {formatAmount(product.salePrice != null ? product.salePrice : product.price)}
           </p>
           {product.salePrice != null && product.salePrice < product.price && (
@@ -665,7 +665,7 @@ function DetailsContent({ product, onClose, onEdit, onDelete, onLightbox, onNoti
       <div>
         <h2 className="text-xl font-bold text-foreground mb-1">{product.name}</h2>
         <div className="flex items-baseline gap-3 flex-wrap">
-          <p className="text-3xl font-bold text-brand-600 tabular-nums">
+          <p className="text-3xl font-bold text-accent-500 tabular-nums">
             {formatAmount(hasSale ? product.salePrice : product.price)}
           </p>
           {hasSale && (

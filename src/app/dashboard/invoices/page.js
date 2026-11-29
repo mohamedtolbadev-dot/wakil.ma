@@ -318,7 +318,7 @@ function InvoiceCard({ invoice }) {
         <span className="text-[13px] text-muted-foreground flex items-center gap-1">
           <DollarSign size={14} /> {t('invoices.amount_due')}
         </span>
-        <span className="text-xl font-bold text-brand-600">
+        <span className="text-xl font-bold text-accent-500 tabular-nums">
           {invoice.amount.toLocaleString(locale)}
           <span className="text-sm font-medium ms-1 text-muted-foreground">{t('invoices.currency')}</span>
         </span>
@@ -541,7 +541,7 @@ export default function InvoicesPage() {
   const stats = [
     { label: t('invoices.stat_pending'), value: pending.length,                                      color: "text-amber-500"   },
     { label: t('invoices.stat_paid'),    value: paid.length,                                         color: "text-emerald-500" },
-    { label: t('invoices.stat_total'),   value: `${total.toLocaleString(locale)} ${t('invoices.currency')}`, color: "text-brand-600" },
+    { label: t('invoices.stat_total'),   value: `${total.toLocaleString(locale)} ${t('invoices.currency')}`, color: "text-accent-500" },
   ]
 
   return (

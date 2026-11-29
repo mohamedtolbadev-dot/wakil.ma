@@ -720,7 +720,7 @@ function OrderDetailModal({ order, onClose, onStatusChange, onDeleteRequest, sen
                 {order.variant && <p className="truncate text-xs text-muted-foreground">{order.variant}</p>}
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
                   <span>{order.quantity || 1} ×</span>
-                  <span className="font-semibold text-brand-600 tabular-nums">{order.totalAmount || 0} {t("common.currency")}</span>
+                  <span className="font-semibold text-accent-500 tabular-nums">{order.totalAmount || 0} {t("common.currency")}</span>
                   <span>•</span>
                   <span className="truncate">{order.customerName || "—"}</span>
                 </div>
@@ -809,13 +809,13 @@ function OrderDetailModal({ order, onClose, onStatusChange, onDeleteRequest, sen
                   </div>
                 </div>
                 <div className="flex items-center gap-2 px-3 py-2.5">
-                  <DollarSign size={14} className="text-brand-600 shrink-0" />
+                  <DollarSign size={14} className="text-accent-500 shrink-0" />
                   <span className="text-muted-foreground text-xs">{t("orders.price")}</span>
                   <div className="ms-auto">
                     {isEditing ? (
                       <input type="number" min="0" className={cn(editInputCls, "w-20")} value={form.totalAmount} onChange={setField("totalAmount")} />
                     ) : (
-                      <span className="font-semibold text-brand-600 text-sm tabular-nums">{order.totalAmount || 0} {t("common.currency")}</span>
+                      <span className="font-semibold text-accent-500 text-sm tabular-nums">{order.totalAmount || 0} {t("common.currency")}</span>
                     )}
                   </div>
                 </div>
@@ -1682,8 +1682,8 @@ export default function OrdersPage() {
         })}
         <div className="flex flex-col gap-1.5 p-4 rounded-2xl border bg-card border-border text-start">
           <div className="flex items-center justify-between">
-            <span className="text-xl font-bold text-foreground tabular-nums">{totalRevenue.toLocaleString()}</span>
-            <DollarSign size={16} className="text-brand-600" />
+            <span className="text-xl font-bold text-accent-500 tabular-nums">{totalRevenue.toLocaleString()}</span>
+            <DollarSign size={16} className="text-accent-500" />
           </div>
           <p className="text-[12px] text-muted-foreground">{t("orders.total")}</p>
         </div>

@@ -300,7 +300,7 @@ function ChartBar({ val, maxVal, day, isToday, delay }) {
 }
 
 /* ─────────────── Stat Card ─────────────── */
-function StatCard({ label, rawValue, display, sub, icon: Icon, isUp = true, delay = 0 }) {
+function StatCard({ label, rawValue, display, sub, icon: Icon, isUp = true, delay = 0, accent = false }) {
   const [visible, setVisible] = useState(false)
   useEffect(() => {
     const t = setTimeout(() => setVisible(true), delay)
@@ -317,18 +317,18 @@ function StatCard({ label, rawValue, display, sub, icon: Icon, isUp = true, dela
     >
       <div className="flex items-start justify-between mb-4">
         <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
-        <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
-          <Icon size={16} className="text-brand-600" />
+        <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform duration-300", accent ? "bg-accent-500/10" : "bg-secondary")}>
+          <Icon size={16} className={accent ? "text-accent-500" : "text-brand-600"} />
         </div>
       </div>
-      <p className="text-2xl sm:text-3xl font-bold text-foreground group-hover:text-brand-600 transition-colors duration-300 tabular-nums">
+      <p className={cn("text-2xl sm:text-3xl font-bold transition-colors duration-300 tabular-nums", accent ? "text-accent-500" : "text-foreground group-hover:text-brand-600")}>
         {rawValue !== undefined ? <AnimatedNumber value={rawValue} /> : display}
       </p>
       <div className="flex items-center gap-1 mt-1">
-        {isUp ? <TrendingUp size={13} className="text-brand-600" /> : <TrendingDown size={13} className="text-red-500" />}
-        <p className={cn("text-[13px] font-semibold", isUp ? "text-brand-600" : "text-red-500")}>{sub}</p>
+        {isUp ? <TrendingUp size={13} className={accent ? "text-accent-500" : "text-brand-600"} /> : <TrendingDown size={13} className="text-red-500" />}
+        <p className={cn("text-[13px] font-semibold", isUp ? (accent ? "text-accent-500" : "text-brand-600") : "text-red-500")}>{sub}</p>
       </div>
-      <div className="mt-3 h-[2px] w-0 bg-brand-600 rounded-full group-hover:w-full transition-all duration-500 ease-out" />
+      <div className={cn("mt-3 h-[2px] w-0 rounded-full group-hover:w-full transition-all duration-500 ease-out", accent ? "bg-accent-500" : "bg-brand-600")} />
     </div>
   )
 }
@@ -462,8 +462,8 @@ export default function AnalyticsPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatCard label={t('analytics.today_convs')} rawValue={stats?.weekConversations || 0}          sub={periodLabel}             icon={MessageCircle} delay={0}   />
             <StatCard label={t('analytics.conversion')}   display={(stats?.conversionRate || 0) + "%"}       sub={t('dash.close_rate')}    icon={TrendingUp}    delay={80}  />
-            <StatCard label={t('dash.today_revenue')}      display={formatAmount(stats?.weekRevenue || 0, locale)}     sub={periodLabel}             icon={ShoppingBag}   delay={160} />
-            <StatCard label={t('orders.total')}            display={formatAmount(stats?.avgOrderValue || 0, locale)}  sub={t('dash.today_sales')}   icon={Zap}           delay={240} />
+            <StatCard label={t('dash.today_revenue')}      display={formatAmount(stats?.weekRevenue || 0, locale)}     sub={periodLabel}             icon={ShoppingBag}   delay={160} accent />
+            <StatCard label={t('orders.total')}            display={formatAmount(stats?.avgOrderValue || 0, locale)}  sub={t('dash.today_sales')}   icon={Zap}           delay={240} accent />
           </div>
         )
       })()}
@@ -525,7 +525,7 @@ export default function AnalyticsPage() {
           </div>
           <div className="mt-4 pt-3 border-t border-border flex items-center justify-between">
             <span className="text-[13px] text-muted-foreground font-medium">{t('dash.close_rate')}</span>
-            <span className="text-[13px] font-bold text-brand-600">{stats?.conversionRate || 0}%</span>
+            <span className="text-[13px] font-bold text-accent-500">{stats?.conversionRate || 0}%</span>
           </div>
         </div>
       </div>
@@ -546,7 +546,7 @@ export default function AnalyticsPage() {
               <div key={i} className="flex items-center gap-3 py-1 px-1 rounded-lg hover:bg-secondary/40 transition-colors cursor-default group/row">
                 <span className="w-5 h-5 rounded-md bg-secondary flex items-center justify-center text-[11px] font-bold text-brand-600 shrink-0">{i + 1}</span>
                 <span className="text-[13px] font-medium text-muted-foreground min-w-[120px] group-hover/row:text-foreground transition-colors">{translateObjectionReason(item.reason, t)}</span>
-                <ProgressBar pct={pct} color="#BA7517" delay={300 + i * 80} />
+                <ProgressBar pct={pct} color="var(--color-accent-500)" delay={300 + i * 80} />
                 <span className="text-[13px] font-bold text-foreground min-w-[24px] text-left tabular-nums">{item.count}</span>
               </div>
             )

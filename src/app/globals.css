@@ -1,12 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@300;400;500;600;700&family=Noto+Kufi+Arabic:wght@300;400;500;600;700;800&display=swap');
 
 @import "tailwindcss";
 
 @theme {
-  /* Inter أولاً للاتيني والأرقام، وCairo يتفعل أوتوماتيكياً للحروف العربية */
-  --font-sans:   "Inter", "Cairo", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  --font-arabic: "Inter", "Cairo", system-ui, "Segoe UI", Tahoma, sans-serif;
-  --font-heading: "Inter", "Cairo", system-ui, sans-serif;
+  /* Josefin Sans للاتيني والأرقام، وNoto Kufi Arabic كيخدم أوتوماتيكيا مع الحروف العربية */
+  --font-sans:    "Josefin Sans", "Noto Kufi Arabic", sans-serif;
+  --font-arabic:  "Noto Kufi Arabic", "Josefin Sans", sans-serif;
+  --font-heading: "Josefin Sans", "Noto Kufi Arabic", sans-serif;
 
   --color-brand-50:  #FFFFFF;
   --color-brand-100: #E4CFFB;
@@ -18,6 +18,9 @@
   --color-brand-800: #5218A8;
   --color-brand-900: #350D72;
   --color-brand-950: #1E0745;
+  --color-accent-400: #FCD34D;
+  --color-accent-500: #F59E0B;
+  --color-accent-600: #D97706;
   --color-success:   #0F6E56;
   --color-warning:   #BA7517;
   --color-danger:    #E24B4A;
@@ -126,7 +129,7 @@
     font-feature-settings: "tnum" 1;
   }
 
-  /* ───────── النص العربي: أوضح وأبيَن ───────── */
+  /* ───────── النص العربي ───────── */
   :lang(ar),
   [dir="rtl"],
   [dir="auto"],
@@ -134,7 +137,7 @@
   .chat-bubble,
   .message-text {
     font-family: var(--font-arabic);
-    letter-spacing: 0 !important;      /* العربية ما كتقبلش تباعد الحروف */
+    letter-spacing: 0 !important;
     word-spacing: 0.02em;
     font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
     -webkit-font-smoothing: auto;
@@ -143,24 +146,23 @@
   :lang(ar) p, :lang(ar) span, :lang(ar) li,
   [dir="rtl"] p, [dir="rtl"] span, [dir="rtl"] li,
   [dir="auto"], .chat-bubble, .message-text {
-    font-size: 15px;                   /* Cairo كيبان كبير شوية */
-    line-height: 1.85;
-    font-weight: 500;
+    font-size: 14px;
+    line-height: 1.9;
+    font-weight: 400;
     color: hsl(var(--foreground));
   }
 
-  /* نص المعاينة في بطاقة القائمة */
   .conversation-preview,
   [class*="text-muted"]:lang(ar),
   [dir="rtl"] [class*="text-muted"] {
     color: hsl(240 5% 30%);
     font-weight: 400;
-    font-size: 14px;
+    font-size: 13px;
   }
 
-  :lang(ar) h1, [dir="rtl"] h1 { font-weight: 700; font-size: 26px; line-height: 1.5; }
-  :lang(ar) h2, [dir="rtl"] h2 { font-weight: 700; font-size: 21px; line-height: 1.5; }
-  :lang(ar) h3, [dir="rtl"] h3 { font-weight: 600; font-size: 17.5px; line-height: 1.5; }
+  :lang(ar) h1, [dir="rtl"] h1 { font-weight: 700; font-size: 24px; line-height: 1.6; }
+  :lang(ar) h2, [dir="rtl"] h2 { font-weight: 700; font-size: 19px; line-height: 1.6; }
+  :lang(ar) h3, [dir="rtl"] h3 { font-weight: 600; font-size: 16px; line-height: 1.6; }
   :lang(ar) h4, [dir="rtl"] h4,
   :lang(ar) h5, [dir="rtl"] h5,
   :lang(ar) h6, [dir="rtl"] h6 { font-weight: 600; letter-spacing: 0; }
@@ -168,7 +170,7 @@
   :lang(ar) button, :lang(ar) label, :lang(ar) input, :lang(ar) textarea,
   [dir="rtl"] button, [dir="rtl"] label, [dir="rtl"] input, [dir="rtl"] textarea {
     font-family: var(--font-arabic);
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 600;
   }
 }
