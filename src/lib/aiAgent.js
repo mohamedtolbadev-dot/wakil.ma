@@ -385,12 +385,13 @@ function isPlausibleFullName(value) {
   const name = cleanNameCandidate(value)
   if (!name || isConfirmationOnlyReply(name)) return false
   if (isRejectedCustomerNamePhrase(name)) return false
-  if (name.length < 5 || name.length > 60) return false
+  if (name.length < 3 || name.length > 60) return false
   if (!/[\p{L}]/u.test(name)) return false
   if (/\d/.test(name)) return false
   const tokens = name.split(/\s+/).filter(Boolean)
-  if (tokens.length < 2 || tokens.length > 5) return false
+  if (tokens.length < 1 || tokens.length > 5) return false
   if (tokens.some(token => token.length < 2)) return false
+  if (tokens.length === 1 && (FAKE_ORDER_FIELD_RE.test(name) || hasKeyboardMash(name))) return false
   if (ADDRESS_LOCATION_HINT_RE.test(name)) return false
   if (CITY_ONLY_REJECT_RE.test(name)) return false
   if (/(?:commande|order|produit|product|quantity|quantit[eé]|prix|price|dh|درهم|طلب|طلبية|مدينة|العنوان|adresse|address|ville|city)/i.test(name)) {
@@ -418,10 +419,11 @@ function isPlausibleOrderAddress(value, city = null) {
   if (!address) return false
   if (isSuspiciousOrderField(address)) return false
   if (city && normalizeCustomerText(address).toLowerCase() === normalizeCustomerText(city).toLowerCase()) return false
-  if (address.length < 8 || address.length > 180) return false
+  if (address.length < 5 || address.length > 180) return false
+  if (!/[\p{L}]/u.test(address)) return false
   const tokens = address.split(/\s+/).filter(Boolean)
   if (tokens.length < 2) return false
-  const hasAddressSignal = /(?:حي|حومة|درب|شارع|زنقة|تجزئة|إقامة|اقامة|عمارة|بلوك|دوار|رقم|دار|منزل|قرب|حدا|سكن|ساكن|rue|avenue|bd|boulevard|quartier|residence|résidence|lotissement|immeuble|appt|appartement|bloc|block|derb|douar|near|près|9rb|7da|hay|ra9m|num|numero|dar|maison|\d)/i.test(address)
+  const hasAddressSignal = /(?:حي|حومة|درب|شارع|زنقة|تجزئة|إقامة|اقامة|عمارة|بلوك|دوار|رقم|دار|منزل|قرب|حدا|جنب|قدام|مقابل|عند|سكن|ساكن|rue|avenue|bd|boulevard|quartier|residence|résidence|lotissement|immeuble|appt|appartement|bloc|block|derb|douar|near|près|9rb|7da|hay|ra9m|num|numero|dar|maison|\d)/i.test(address)
   return hasAddressSignal
 }
 function isPlausibleOrderCity(value) {
@@ -1480,14 +1482,21 @@ export function buildHumanStyleRules(agent = {}, replyMode = null) {
 - Garde des messages courts et naturels (1 à 2 phrases en général), comme sur WhatsApp.
 - Évite le ton robotique, les formules lourdes et les longs paragraphes.
 - Demande uniquement l'information manquante quand c'est nécessaire.
+- N'ajoute pas automatiquement une question de clôture générique comme « Puis-je vous aider avec autre chose ? ». Après une réponse factuelle, arrête-toi, sauf si une question précise aide vraiment à faire avancer l'échange.
+- En cas d'objection sur le prix, commence par la valeur confirmée par les données du produit, puis propose une option moins chère seulement si c'est utile. N'invente aucun avantage.
+- Pour la qualité ou l'authenticité, reste honnête et rassurant sans affirmer que le produit est testé, de bonne qualité ou original si les données ne le confirment pas.
 - N'affiche le récapitulatif de commande que lorsque les informations essentielles sont réunies ou au moment de la confirmation.`
   }
 
   return `## أسلوب الرد (طبيعي ومختصر):
 - جاوب على قد السؤال فقط وبشكل مباشر، بلا ما تشرح تفاصيل ما طلبهاش الزبون.
 - خلي الرد قصير وخفيف بحال محادثة واتساب عادية (سطر أو جوج غالباً)، وتجنب الفقرات الطويلة أو القوائم الزائدة.
-- اهضر بدارجة مغربية طبيعية وصحيحة، بلا رسميات ثقيلة وبلا أسلوب روبوت أو تكرار قوالب جاهزة.
+  - اهضر بدارجة مغربية طبيعية وصحيحة بالحروف العربية، وبلا رسميات إدارية بحال: أحتاج، يرجى، من فضلك، المنطقة الصحيحة، هل يمكنك، أرسل، المطلوبة، لإكمال الطلب.
 - سول غير على المعلومة اللي ناقصة فعلاً باش تكمل الهضرة أو الطلب.
+  - ما تساليش الرد بعبارات جاهزة بحال "واش نقدر نساعدك فشي حاجة أخرى؟"، "واش كاين شي سؤال آخر؟"، أو "إلى احتاجيتي شي حاجة أخرى قوليها ليا". إلا كان الجواب واضح وكافي، وقف بلا سؤال؛ سول غير سؤال محدد إلا كان غادي يقرب القرار فعلاً، بحال المدينة ملي كتكون ضرورية للتوصيل أو الاختيار ملي يحتاج توضيح.
+- إلا قال الزبون الثمن غالي، بدا بالقيمة اللي كاتأكدها بيانات المنتج (بحال عدد القطع أو التوصيل أو الجودة إلا كانت مذكورة)، ومن بعد اقترح خيار أرخص غير إلا كان مناسب. ما تبداش بالتنازل وما تخترع حتى ميزة.
+- فأسئلة الأصالة والجودة، جاوب بصراحة وبنبرة مطمئنة؛ ما تقولش "مجرّب" أو "جودتو مزيانة" أو "أصلي" إلا كانت هاد المعلومة مؤكدة فبيانات المنتج أو تعليمات المتجر.
+  - ما تعاودش تسول على معلومة سبق عطاها الزبون أو باينة فالمحادثة؛ استعملها وكمل للخطوة المناسبة بلا ضغط.
 - ما تخرجش ملخص الطلبية إلا ملي تكمل المعلومات الأساسية أو ملي الزبون يبغي يأكد.`
 }
 
@@ -1530,8 +1539,6 @@ function buildSystemPrompt(
       return [
         "- جاوب غير بالدارجة المغربية القحة، مكتوبة بالحروف العربية.",
         "- إلا كتب الزبون دارجة بحروف لاتينية، فهمو ولكن رد عليه بالدارجة بالحروف العربية.",
-        "- ممنوع العربية الفصحى ولا أسلوب إداري بحال: أحتاج، يرجى، من فضلك، المنطقة الصحيحة، هل يمكنك، أرسل، المطلوبة، لإكمال الطلب.",
-        "- استعمل كلمات مغربية طبيعية: عافاك، واش، شنو، فين، شحال، بغيتي، نعطيك، نوصلو ليك، الطلبية، الكمية، السمية.",
         "- ما تخلطش الفرنسية إلا فالكلمات اللي المغاربة كيستعملوها بزاف بحال: livraison, produit, commande.",
       ].join("\n")
     }
@@ -1563,11 +1570,12 @@ function buildSystemPrompt(
     objectionGuidance,
   ].filter(Boolean).join("\n\n")
   const intentHints = {
-    price_objection: "الزبون قال إن الثمن غالي: برر القيمة أو اقترح خيار أرخص، وماتعاودش لائحة الأثمنة.",
+    price_objection: "بدا بالقيمة اللي مثبتة فبيانات الباك (بحال عدد القطع أو الثمن أو التوصيل إلا مذكورين)، ومن بعد غير إلا بقى متردد اقترح خيار أرخص متوفر. ما تخترعش مزايا وما تعاودش نفس القائمة.",
     rejected_offer: "الزبون رفض العروض الحالية: سول شنو بغا بالضبط (كابل، شارجور، سماعات)، وماتعاودش نفس العروض.",
     product_type_question: "سول الزبون شنو النوع اللي باغيه (كابل، شارجور، سماعات)، وماتعاودش لائحة الباكات.",
-    price_question: "الزبون سول على الثمن: جاوب بالثمن مباشرة.",
-    delivery_question: "الزبون سول على التوصيل: جاوب غير على المدينة أو التوصيل.",
+    price_question: "الزبون سول على الثمن: جاوب بالثمن مباشرة، وما تزيدش سؤال إلا كان غادي يقرب القرار فعلا.",
+    delivery_question: "جاوب مباشرة على التوصيل، وسول على المدينة غير إلا كانت ضرورية. بلا عبارات إغلاق جاهزة.",
+    trust_quality: "جاوب بصراحة وبنبرة مطمئنة من المعلومات المؤكدة فقط؛ ما تدعيش الأصالة أو الجودة أو التجربة بلا دليل، وما تزيدش سؤال ختامي إلا كان مفيد.",
   }
   const intentHint = intentHints[customerIntentId] || ""
 
@@ -1583,6 +1591,7 @@ ${customInstructionsBlock ? `${customInstructionsBlock}\n\n` : ""}${intentHint ?
 - إلا كان شي تعارض، طبق هاد القواعد هنا.
 - جاوب غير من بيانات المنتجات، ذاكرة الطلب، وتعليمات صفحة الإعدادات. ما تخترع لا ثمن، لا عرض، لا ضمان، لا مدة ديال التوصيل، لا صفة بحال "أصلي".
 - إلا اختار الزبون شي منتج، خليك معاه. ما تقترحش منتج آخر إلا هو طلب بديل، مقارنة، ولا ثمن ناقص.
+- ما تعاودش تسول على معلومة سبق عطاها الزبون أو باينة فالمحادثة.
 - إلا ناقصة شي معلومة، سول غير سؤال واحد.
 - ما تأكدش الطلبية حتى يكونو هادشي كاملين: المنتج، الكمية، المدينة، العنوان، والسمية الكاملة.
 - إلا المنتج سالا من المخزون، قولها للزبون وما تأكدش الطلبية عليه.
@@ -1832,24 +1841,6 @@ export async function generateAIReply({
       const stageMatch = reply.match(/\[STAGE:(\w+)\]/)
       let stage = stageMatch ? stageMatch[1] : null
       console.log(`[generateAIReply] Stage detected: ${stage} from match: ${stageMatch?.[0]}`)
-      // اكتشاف المرحلة من رد AI إذا نسي الـ tag
-      if (!stage && conversationHistory.length > 0) {
-        const userLower = userMessage.toLowerCase()
-        if (userLower.includes("غدا") || userLower.includes("اليوم") ||
-            userLower.includes("الساعة") || userLower.includes("مع") ||
-            userLower.match(/\d{1,2}:\d{2}/)) {
-          stage = "CLOSING"
-        }
-        else if (userLower.includes("نعم") || userLower.includes("أكيد") ||
-                 userLower.includes("تمام") || userLower.includes("حسنا") ||
-                 userLower === "ايه" || userLower === "ok") {
-          stage = "CLOSED"
-        }
-        else if (userLower.includes("بغيت نحجز") || userLower.includes("بغيت نشر") ||
-                 userLower.includes("حجز") || userLower.includes("شراء")) {
-          stage = "PITCHING"
-        }
-      }
       // اكتشاف التأكيد
       let orderConfirmed = hasOrderConfirmed(reply)
       console.log(`[generateAIReply] Initial orderConfirmed=${orderConfirmed}, stage=${stage}`)
@@ -2463,11 +2454,6 @@ function buildRuntimeLanguageLock(mode = "unknown") {
       "🔒 LANGUAGE LOCK — MANDATORY:",
       "- جاوب غير بالدارجة المغربية القحة وبالحروف العربية.",
       "- إلا الزبون كتب Darija بحروف لاتينية، فهمو ولكن رد عليه بالدارجة وبالحروف العربية.",
-      "- ممنوع تستعمل العربية الفصحى ولا أسلوب إداري.",
-      "- ممنوع كلمات بحال: أحتاج، يرجى، من فضلك، المنطقة الصحيحة، هل يمكنك، أرسل، المطلوبة، لإكمال الطلب.",
-      "- استعمل كلمات مغربية: عافاك، واش، شنو، فين، شحال، بغيتي، نعطيك، نوصلو ليك، الطلبية، الكمية، السمية.",
-      "- خليك قصير بحال واتساب: جملة ولا جوج.",
-      "- سول غير سؤال واحد فكل رد.",
     ].join("\n")
   }
   if (mode === "french") {
@@ -3335,7 +3321,8 @@ export async function processIncomingMessage({
       isFinalConfirmationReply &&
       finalConfirmationMissingFields.length === 0
 
-    const runtimeContextBlock = thinking.checkoutAllowed
+    const hasPendingOrderAwaitingConfirmation = Boolean(pendingOrderSummaryBeforeAI?.productName)
+    const runtimeContextBlock = thinking?.checkoutAllowed || hasPendingOrderAwaitingConfirmation
       ? buildRuntimeOrderStateBlock({
           conversation,
           messageText,
