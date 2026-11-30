@@ -11,6 +11,16 @@ import {
   extractRealName,
   extractSelectedVariant,
 } from "@/lib/orderExtraction"
+import {
+  buildProductChoiceClarification,
+  getPendingProductChoice,
+  getProductChoiceDecision,
+} from "./aiProductChoice.mjs"
+import {
+  findProductsMentionedInText,
+  normalizeProductLookupText,
+  productLookupScore,
+} from "./productMatching.mjs"
 import { reserveAIReply, releaseAIReplyReservation, recordAIUsage, estimateCostUsd, getEffectivePlan } from "@/lib/usageLimits"
 import { sendAgentWhatsAppMessage as sendWhatsAppMessage } from "@/lib/whatsappProvider"
 import { decryptAgentSecrets } from "@/lib/secretCrypto"
@@ -850,61 +860,6 @@ function selectRelevantProducts(products, currentMessage, recentMessages, maxCou
   scored.sort((a, b) => b.score - a.score)
   return scored.slice(0, maxCount).map(item => item.product)
 }
-function normalizeProductLookupText(text) {
-  return String(text || "")
-    .toLowerCase()
-    .replace(/[إأآا]/g, "ا")
-    .replace(/[ى]/g, "ي")
-    .replace(/[ة]/g, "ه")
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-}
-const PRODUCT_LOOKUP_STOPWORDS = new Set([
-  "original", "originale", "الأصلي", "الاصلي",
-  "pour", "for", "produit", "product",
-])
-function getProductLookupTokens(value) {
-  return normalizeProductLookupText(value)
-    .split(/\s+/)
-    .map(token => token.trim())
-    .filter(token => token.length >= 3)
-    .filter(token => !/^\d+(?:ml|g|kg|l|cm)?$/i.test(token))
-    .filter(token => !/^(?:ml|g|kg|l|cm)$/i.test(token))
-    .filter(token => !PRODUCT_LOOKUP_STOPWORDS.has(token))
-}
-function productLookupScore(product, normalizedText) {
-  const name = normalizeProductLookupText(product?.name)
-  if (!name || !normalizedText) return 0
-  if (normalizedText.includes(name)) return 1000 + name.length
-  const tokens = getProductLookupTokens(product?.name)
-  if (tokens.length === 0) return 0
-  const matched = tokens.filter(token => normalizedText.includes(token))
-  if (matched.length >= 2) return matched.length * 100 + matched.join(" ").length
-  const only = matched[0]
-  if (only && only.length >= 6) return 60 + only.length
-  return 0
-}
-function findProductsMentionedInText(products, text) {
-  if (!Array.isArray(products) || products.length === 0) return []
-  const normalizedText = normalizeProductLookupText(text)
-  if (!normalizedText) return []
-  return products
-    .map(product => {
-      const score = productLookupScore(product, normalizedText)
-      if (score <= 0) return null
-      const name = normalizeProductLookupText(product?.name)
-      const directIndex = normalizedText.indexOf(name)
-      const tokenIndexes = getProductLookupTokens(product?.name)
-        .map(token => normalizedText.indexOf(token))
-        .filter(index => index >= 0)
-      const index = directIndex >= 0 ? directIndex : Math.min(...tokenIndexes)
-      return { product, index: Number.isFinite(index) ? index : 9999, score }
-    })
-    .filter(Boolean)
-    .sort((a, b) => a.index - b.index || b.score - a.score)
-    .map(item => item.product)
-}
 function getRequestedProductCount(text, fallback = 3) {
   const raw = String(text || "").toLowerCase()
   const digit = raw.match(/(?:^|[^\d])([1-9]|10)(?:[^\d]|$)/)
@@ -1022,6 +977,7 @@ function classifyCustomerIntent({
   lastAgentBeforeAI = null,
   selectedItem = null,
   stillMissingForAI = [],
+  productChoiceResolved = false,
 } = {}) {
   const text = normalizeCustomerText(messageText, { keepNewlines: true })
   const lower = text.toLowerCase()
@@ -1163,6 +1119,15 @@ function classifyCustomerIntent({
       avoid: "Do not invent delivery times or fees.",
     }
   }
+  if (productChoiceResolved) {
+    return {
+      id: "buying_intent",
+      label: "Resolved product choice",
+      confidence: "high",
+      action: "Continue the order flow using the explicitly selected product and ask only for the next missing field.",
+      avoid: "Do not select a different product or repeat the product clarification.",
+    }
+  }
   if (/(?:شنو|اش)\s+(?:هو\s+)?(?:ال)?منتج\s+(?:لي|اللي)\s+(?:كتبيعو|كتبيع|تبيعو)/i.test(lower)) {
     return {
       id: "product_type_question",
@@ -1234,6 +1199,7 @@ function buildAgentThinkingContext({
   selectedItem = null,
   pendingMissingFields = [],
   lastAgentBeforeAI = null,
+  productChoiceResolved = false,
 }) {
   const customerIntent = classifyCustomerIntent({
     messageText,
@@ -1241,6 +1207,7 @@ function buildAgentThinkingContext({
     lastAgentBeforeAI,
     selectedItem,
     stillMissingForAI: pendingMissingFields,
+    productChoiceResolved,
   })
   const checkoutAllowed = canStartCheckout(customerIntent?.id)
   let safePendingMissingFields = Array.isArray(pendingMissingFields)
@@ -1486,8 +1453,8 @@ export function buildHumanStyleRules(agent = {}, replyMode = null) {
 - Évite le ton robotique, les formules lourdes et les longs paragraphes.
 - Demande uniquement l'information manquante quand c'est nécessaire.
 - N'ajoute pas automatiquement une question de clôture générique comme « Puis-je vous aider avec autre chose ? ». Après une réponse factuelle, arrête-toi, sauf si une question précise aide vraiment à faire avancer l'échange.
-- En cas d'objection sur le prix, commence par la valeur confirmée par les données du produit, puis propose une option moins chère seulement si c'est utile. N'invente aucun avantage.
-- Pour la qualité ou l'authenticité, reste honnête et rassurant sans affirmer que le produit est testé, de bonne qualité ou original si les données ne le confirment pas.
+- En cas d'objection sur le prix, utilise uniquement les caractéristiques et prix actuels du produit, ou une alternative active du même commerçant. N'invente aucun avantage, rabais ou politique.
+- N'affirme jamais la qualité, l'authenticité, une garantie, un test, une performance ou un autre avantage sans mention explicite dans les données du produit ou les instructions du commerçant (instructions, productInstructions, objectionReplies).
 - N'affiche le récapitulatif de commande que lorsque les informations essentielles sont réunies ou au moment de la confirmation.`
   }
 
@@ -1497,8 +1464,8 @@ export function buildHumanStyleRules(agent = {}, replyMode = null) {
 - اهضر بدارجة مغربية طبيعية وصحيحة بالحروف العربية، وبلا رسميات إدارية بحال: أحتاج، يرجى، من فضلك، المنطقة الصحيحة، هل يمكنك، أرسل، المطلوبة، لإكمال الطلب.
 - سول غير على المعلومة اللي ناقصة فعلاً باش تكمل الهضرة أو الطلب.
 - ما تساليش الرد بعبارات جاهزة بحال "واش نقدر نساعدك فشي حاجة أخرى؟"، "واش كاين شي سؤال آخر؟"، أو "إلى احتاجيتي شي حاجة أخرى قوليها ليا". إلا كان الجواب واضح وكافي، وقف بلا سؤال؛ سول غير سؤال محدد إلا كان غادي يقرب القرار فعلاً، بحال المدينة ملي كتكون ضرورية للتوصيل أو الاختيار ملي يحتاج توضيح.
-- إلا قال الزبون الثمن غالي، بدا بالقيمة اللي كاتأكدها بيانات المنتج (بحال عدد القطع أو التوصيل أو الجودة إلا كانت مذكورة)، ومن بعد اقترح خيار أرخص غير إلا كان مناسب. ما تبداش بالتنازل وما تخترع حتى ميزة.
-- فأسئلة الأصالة والجودة، جاوب بصراحة وبنبرة مطمئنة؛ ما تقولش "مجرّب" أو "جودتو مزيانة" أو "أصلي" إلا كانت هاد المعلومة مؤكدة فبيانات المنتج أو تعليمات المتجر.
+- إلا اعترض الزبون على الثمن، استعمل غير الثمن والخصائص الفعلية ديال المنتج أو بديل نشط من نفس التاجر. ما تعاودش لائحة الأثمنة وما تخترع لا ميزة لا تخفيض.
+- ممنوع تدعي بالجودة أو الأصالة أو الضمان أو التجربة أو أي ميزة إلا كانت مذكورة بوضوح فبيانات المنتج أو تعليمات التاجر (instructions، productInstructions، objectionReplies). إلا ما لقيتيش مصدر واضح، ما تدعيش بها.
 - ما تعاودش تسول على معلومة سبق عطاها الزبون أو باينة فالمحادثة؛ استعملها وكمل للخطوة المناسبة بلا ضغط.
 - ما تخرجش ملخص الطلبية إلا ملي تكمل المعلومات الأساسية أو ملي الزبون يبغي يأكد.`
 }
@@ -1573,12 +1540,12 @@ function buildSystemPrompt(
     objectionGuidance,
   ].filter(Boolean).join("\n\n")
   const intentHints = {
-    price_objection: "بدا بالقيمة اللي مثبتة فبيانات الباك (بحال عدد القطع أو الثمن أو التوصيل إلا مذكورين)، ومن بعد غير إلا بقى متردد اقترح خيار أرخص متوفر. ما تخترعش مزايا وما تعاودش نفس القائمة.",
+    price_objection: "جاوب على اعتراض الثمن باستعمال الحقائق والمواصفات والأسعار الحالية المثبتة للمنتج فقط. اقترح بديلاً نشطاً من نفس التاجر فقط إذا كان مناسباً، بلا تكرار لائحة الأسعار أو اختراع ميزة أو تخفيض.",
     rejected_offer: "الزبون رفض العروض الحالية: سول شنو بغا بالضبط (كابل، شارجور، سماعات)، وماتعاودش نفس العروض.",
     product_type_question: "سول الزبون شنو النوع اللي باغيه (كابل، شارجور، سماعات)، وماتعاودش لائحة الباكات.",
     price_question: "الزبون سول على الثمن: جاوب بالثمن مباشرة، وما تزيدش سؤال إلا كان غادي يقرب القرار فعلا.",
     delivery_question: "جاوب مباشرة على التوصيل، وسول على المدينة غير إلا كانت ضرورية. بلا عبارات إغلاق جاهزة.",
-    trust_quality: "جاوب بصراحة وبنبرة مطمئنة من المعلومات المؤكدة فقط؛ ما تدعيش الأصالة أو الجودة أو التجربة بلا دليل، وما تزيدش سؤال ختامي إلا كان مفيد.",
+    trust_quality: "جاوب فقط بما هو مثبت بوضوح في بيانات المنتج أو تعليمات التاجر (instructions، productInstructions، objectionReplies). لا تدّعِ الجودة أو الأصالة أو الضمان أو التجربة أو أي ميزة بلا مصدر صريح.",
   }
   const intentHint = intentHints[customerIntentId] || ""
 
@@ -1593,6 +1560,9 @@ ${customInstructionsBlock ? `${customInstructionsBlock}\n\n` : ""}${intentHint ?
 - تعليمات صفحة الإعدادات كتحكم فالطون، سياسة المتجر، العروض، الضمان، FAQ، وطريقة الإقناع.
 - إلا كان شي تعارض، طبق هاد القواعد هنا.
 - جاوب غير من بيانات المنتجات، ذاكرة الطلب، وتعليمات صفحة الإعدادات. ما تخترع لا ثمن، لا عرض، لا ضمان، لا مدة ديال التوصيل، لا صفة بحال "أصلي".
+- أي ادعاء على الجودة أو الأصالة أو الضمان أو التجربة أو الأداء أو ميزة أخرى ممنوع إلا كان مذكور بوضوح فبيانات المنتج الحالي أو تعليمات التاجر (instructions، productInstructions، objectionReplies). إلا ما كانش مصدر صريح، ما تدعيش به حتى إلا كان شائع أو متوقع.
+- فاعتراض الثمن، اعتمد غير على مواصفات وثمن المنتج الحاليين، أو بديل نشط من نفس التاجر؛ ما تذكرش بديل أو سعر ما كاينش فبيانات هاد التاجر.
+- إلا اختار الزبون منتجاً ثم تعرض عليه بديل مختلف ورد بكمية أو موافقة عامة بلا ما يسمي المنتج، وقف جمع باقي معلومات الطلب ووضح الاختيار باستعمال أسماء وأسعار المنتجات النشطة ديال هاد التاجر فقط.
 - إلا اختار الزبون شي منتج، خليك معاه. ما تقترحش منتج آخر إلا هو طلب بديل، مقارنة، ولا ثمن ناقص.
 - ما تعاودش تسول على معلومة سبق عطاها الزبون أو باينة فالمحادثة.
 - إلا ناقصة شي معلومة، سول غير سؤال واحد.
@@ -2968,6 +2938,82 @@ export async function processIncomingMessage({
       where: { userId, isActive: true },
       orderBy: { createdAt: "desc" },
     })
+    let productChoiceResolved = false
+    const priorMessages = (conversation.messages || []).slice(0, -1)
+    const currentContext = safeObj(conversation.context)
+    const choiceDecision = getProductChoiceDecision({
+      products: items,
+      priorMessages,
+      messageText,
+      pendingChoice: currentContext.pendingProductChoice,
+      hasPendingOrderSummary: Boolean(currentContext.pendingOrderSummary?.productName) ||
+        isPendingOrderSummaryContext(getLastAgentMessage(priorMessages)),
+    })
+    if (choiceDecision?.type === "clarify" || choiceDecision?.type === "ask_product") {
+      const clarificationReply = buildProductChoiceClarification({
+        previousProduct: choiceDecision.previousProduct,
+        proposedProduct: choiceDecision.proposedProduct,
+        replyMode: resolveReplyCommunicationMode(agent?.language, messageText),
+        currencyLabel: getCurrencyLabelForAI(agent?.language),
+      })
+      if (clarificationReply) {
+        const pendingProductChoice = getPendingProductChoice(choiceDecision)
+        const responseStage = conversation.stage || "DISCOVERY"
+        const responseScore = conversation.score ?? SCORE_MAP.DISCOVERY
+        const nextContext = { ...currentContext }
+        if (pendingProductChoice) {
+          nextContext.pendingProductChoice = pendingProductChoice
+        } else {
+          delete nextContext.pendingProductChoice
+        }
+        await prisma.$transaction([
+          prisma.message.create({
+            data: {
+              conversationId: conversation.id,
+              role: "AGENT",
+              content: clarificationReply,
+            },
+          }),
+          prisma.conversation.update({
+            where: { id: conversation.id },
+            data: {
+              context: nextContext,
+              stage: responseStage,
+              score: responseScore,
+              isRead: false,
+              updatedAt: new Date(),
+            },
+          }),
+        ])
+        return {
+          reply: clarificationReply,
+          stage: responseStage,
+          score: responseScore,
+          orderConfirmed: false,
+          sendImages: false,
+          cancelOrder: false,
+          quotaExceeded: false,
+          imageUrls: [],
+          conversationId: conversation.id,
+        }
+      }
+    }
+    if (choiceDecision?.type === "resolved") {
+      selectedItem = choiceDecision.selectedProduct
+      productChoiceResolved = true
+    }
+    if (
+      choiceDecision?.type === "resolved" ||
+      choiceDecision?.type === "clear"
+    ) {
+      const nextContext = { ...currentContext }
+      delete nextContext.pendingProductChoice
+      conversation.context = nextContext
+      await prisma.conversation.update({
+        where: { id: conversation.id },
+        data: { context: nextContext },
+      })
+    }
     if (!selectedItem && agent.selectedProductId && !wantsDifferentProductOrder && !hasCustomerImageAnalysis) {
       selectedItem = await prisma.product.findFirst({
         where: {
@@ -3198,6 +3244,7 @@ export async function processIncomingMessage({
         selectedItem,
         pendingMissingFields,
         lastAgentBeforeAI,
+        productChoiceResolved,
       })
     } catch (err) {
       console.error("[AI Thinking] failed:", err)
@@ -3280,6 +3327,7 @@ export async function processIncomingMessage({
           selectedItem,
           pendingMissingFields,
           lastAgentBeforeAI,
+          productChoiceResolved,
         })
       } catch (err) {
         console.error("[AI Thinking] proactive re-eval failed:", err)
