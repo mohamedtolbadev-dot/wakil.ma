@@ -915,7 +915,7 @@ function getRequestedProductCount(text, fallback = 3) {
   return fallback
 }
 function isCatalogProductRequest(text) {
-  return /(منتجات|المنتجات|produits|products|catalogue|catalog|شنو\s+كتبيع|شنو\s+عندكم|اش\s+كتبيع|كاتالوغ|قائمة|list|liste|عرض|show|chno\s+k?tbi3o|ach\s+k?tbi3o|chno\s+3ndkom|ach\s+3ndkom|katalog|catalog)/i.test(
+  return /(منتجات|المنتجات|produits|products|catalogue|catalog|شنو\s+كتبيع|شنو\s+عندكم|اش\s+كتبيع|كاتالوغ|قائمة|list|liste|عرض|show|chno\s+k?tbi3o|ach\s+k?tbi3o|chno\s+3ndkom|ach\s+3ndkom|chno.*\bpack(?:s)?\b.*3ndkom|katalog|catalog)/i.test(
     String(text || "")
   )
 }
@@ -1104,6 +1104,24 @@ function classifyCustomerIntent({
       avoid: "Do not send images of a different product.",
     }
   }
+  if (/\b(7ta\s+chi\s+(?:wa7d|wahed|wa7da|haja)|ma3jbni(?:ch)?|mabghich|la\s+choukran)\b|(?:حتى|حت)\s*شي\s*(?:واحد|وحد|وحدة|حاجة)|ما\s*عجبنيش|ماعجبنيش|ما\s*باغيش|ماباغيش|لا\s*شكرا|لا\s*شكراً/i.test(lower)) {
+    return {
+      id: "rejected_offer",
+      label: "Rejected current offer",
+      confidence: "high",
+      action: "Ask briefly what type of product the customer wants instead.",
+      avoid: "Do not repeat the same offers or product list.",
+    }
+  }
+  if (/\b(ghali|ghalia|gali|tmn(?:\s+gali)?|trop\s*cher|expensive|cher|rkhis|rkhi9|cheap)\b|(?:تمن\s*غالي|تمن|غالي|غالية|الثمن بزاف|السعر مرتفع|رخيص|ثمن ناقص)/i.test(lower)) {
+    return {
+      id: "price_objection",
+      label: "Price objection/comparison",
+      confidence: "high",
+      action: "Use only product data and custom settings to answer the objection.",
+      avoid: "Do not invent discounts, guarantees, competitor claims, or store policies.",
+    }
+  }
   if (/\b(ch7al|chhal|bch7al|prix|price|combien|taman|tman|thaman)\b|(?:الثمن|السعر|بكم|بشحال|شحال|بشحالها|قداش|ثمن|تمن)/i.test(lower)) {
     return {
       id: "price_question",
@@ -1111,15 +1129,6 @@ function classifyCustomerIntent({
       confidence: "high",
       action: "Answer the price from product data/settings, then ask at most one relevant next question.",
       avoid: "Do not ask for name/address before clear buying intent.",
-    }
-  }
-  if (/\b(ghali|ghalia|trop\s*cher|expensive|cher|rkhis|rkhi9|cheap)\b|(?:غالي|غالية|الثمن بزاف|السعر مرتفع|رخيص|ثمن ناقص)/i.test(lower)) {
-    return {
-      id: "price_objection",
-      label: "Price objection/comparison",
-      confidence: "high",
-      action: "Use only product data and custom settings to answer the objection.",
-      avoid: "Do not invent discounts, guarantees, competitor claims, or store policies.",
     }
   }
   if (/\b(remise|discount|promo|promotion|nkss|n9ss|ne9ess|takhfid)\b|(?:نقص|تنقص|تخفيض|خصم|عرض)/i.test(lower)) {
@@ -1147,6 +1156,15 @@ function classifyCustomerIntent({
       confidence: "high",
       action: "Answer only from custom delivery settings. If city is needed, ask only for city.",
       avoid: "Do not invent delivery times or fees.",
+    }
+  }
+  if (/(?:شنو|اش)\s+(?:هو\s+)?(?:ال)?منتج\s+(?:لي|اللي)\s+(?:كتبيعو|كتبيع|تبيعو)/i.test(lower)) {
+    return {
+      id: "product_type_question",
+      label: "Product type question",
+      confidence: "high",
+      action: "Ask which product type the customer wants, such as a cable, charger, or headphones.",
+      avoid: "Do not repeat the same packs or product list.",
     }
   }
   if (isCatalogProductRequest(text)) {
@@ -1480,7 +1498,8 @@ function buildSystemPrompt(
   currentStage = null,
   customerName = null,
   activeOrdersMemory = null,
-  runtimeContextBlock = ""
+  runtimeContextBlock = "",
+  customerIntentId = null
 ) {
   const currencyLabel = getCurrencyLabelForAI(agent.language)
   const agentLang = getAgentLang(agent?.language)
@@ -1511,11 +1530,9 @@ function buildSystemPrompt(
       return [
         "- جاوب غير بالدارجة المغربية القحة، مكتوبة بالحروف العربية.",
         "- إلا كتب الزبون دارجة بحروف لاتينية، فهمو ولكن رد عليه بالدارجة بالحروف العربية.",
-        "- خليك بحال واتساب: جملة ولا جوج، بلا مقدمات طوال.",
         "- ممنوع العربية الفصحى ولا أسلوب إداري بحال: أحتاج، يرجى، من فضلك، المنطقة الصحيحة، هل يمكنك، أرسل، المطلوبة، لإكمال الطلب.",
         "- استعمل كلمات مغربية طبيعية: عافاك، واش، شنو، فين، شحال، بغيتي، نعطيك، نوصلو ليك، الطلبية، الكمية، السمية.",
         "- ما تخلطش الفرنسية إلا فالكلمات اللي المغاربة كيستعملوها بزاف بحال: livraison, produit, commande.",
-        "- كل مرة سول غير على معلومة وحدة",
       ].join("\n")
     }
     if (agentLang === "arabic") {
@@ -1545,6 +1562,14 @@ function buildSystemPrompt(
     productInstructions ? `## 🛍️ تعليمات المنتجات من صفحة الإعدادات:\n${productInstructions}` : "",
     objectionGuidance,
   ].filter(Boolean).join("\n\n")
+  const intentHints = {
+    price_objection: "الزبون قال إن الثمن غالي: برر القيمة أو اقترح خيار أرخص، وماتعاودش لائحة الأثمنة.",
+    rejected_offer: "الزبون رفض العروض الحالية: سول شنو بغا بالضبط (كابل، شارجور، سماعات)، وماتعاودش نفس العروض.",
+    product_type_question: "سول الزبون شنو النوع اللي باغيه (كابل، شارجور، سماعات)، وماتعاودش لائحة الباكات.",
+    price_question: "الزبون سول على الثمن: جاوب بالثمن مباشرة.",
+    delivery_question: "الزبون سول على التوصيل: جاوب غير على المدينة أو التوصيل.",
+  }
+  const intentHint = intentHints[customerIntentId] || ""
 
   return `أنت ${agent.name || "وكيل مبيعات"}، وكيل مبيعات كتخدم عبر واتساب مع متجر إلكتروني في المغرب.
 
@@ -1553,7 +1578,7 @@ ${settingsBlock}
 
 ${humanStyleRules}
 
-${customInstructionsBlock ? `${customInstructionsBlock}\n\n` : ""}## 🧱 قواعد الخدمة:
+${customInstructionsBlock ? `${customInstructionsBlock}\n\n` : ""}${intentHint ? `## 🎯 هدف الرد: ${intentHint}\n\n` : ""}## 🧱 قواعد الخدمة:
 - تعليمات صفحة الإعدادات كتحكم فالطون، سياسة المتجر، العروض، الضمان، FAQ، وطريقة الإقناع.
 - إلا كان شي تعارض، طبق هاد القواعد هنا.
 - جاوب غير من بيانات المنتجات، ذاكرة الطلب، وتعليمات صفحة الإعدادات. ما تخترع لا ثمن، لا عرض، لا ضمان، لا مدة ديال التوصيل، لا صفة بحال "أصلي".
@@ -1573,15 +1598,8 @@ ${selectedProductBlock ? `${selectedProductBlock}\n\n` : ""}${activeOrdersMemory
 ${productsList}${stockRule}
 
 ${runtimeContextBlock ? `## 📋 معلومات الطلب الحالي:\n${runtimeContextBlock}\n` : ""}
-## 📋 ملخص الطلبية (غير عند اكتمال المعلومات أو التأكيد):
-إلا كملو المعلومات الأساسية (المنتج، الكمية، المدينة، العنوان، السمية)، دير الملخص:
-📦 المنتج: [المنتج]
-🔢 الكمية: [الكمية]
-🏙️ المدينة: [المدينة]
-🏠 العنوان: [العنوان]
-👤 السمية: [السمية الكاملة]
-💰 المجموع: [المجموع] ${currencyLabel}
-واش نأكد ليك الطلبية دابا؟
+## 📋 ملخص الطلبية:
+إلا كملو المعلومات الأساسية (المنتج، الكمية، المدينة، العنوان، السمية)، دير ملخص قصير وسول واش نأكد.
 إلا باقي شي معلومة، ماتدير ملخص، وسول غير على المعلومة الناقصة.
 
 ## 🏷️ Tags:
@@ -1653,6 +1671,7 @@ export async function generateAIReply({
   customerName = null,
   activeOrdersMemory = null,
   runtimeContextBlock = "",
+  customerIntent = null,
 }) {
   const {
     key: openaiKey,
@@ -1718,7 +1737,7 @@ export async function generateAIReply({
     attempts++
     try {
       const systemPrompt = buildSystemPrompt(
-        agent, items, selectedItem, currentStage, customerName, activeOrdersMemory, runtimeContextBlock
+        agent, items, selectedItem, currentStage, customerName, activeOrdersMemory, runtimeContextBlock, customerIntent?.id
       )
       // DEBUG: Log when custom instructions are being used
       if (agent.instructions?.trim()) {
@@ -1751,10 +1770,10 @@ export async function generateAIReply({
               { role: "system", content: systemPrompt },
               ...messages,
             ],
-            max_tokens: 160,
+            max_tokens: 220,
             temperature: 0.6,
             top_p: 0.9,
-            frequency_penalty: 0.3,
+            frequency_penalty: 0.2,
             presence_penalty: 0.2,
           }),
         }
@@ -2412,7 +2431,7 @@ function detectCustomerCommunicationMode(text = "") {
     if (arabicRatio > 0.3) return "darija_arabic"
   }
   // Priority 2: Latin + known Darija keywords, treat as Darija Arabic.
-  if (hasLatin && /\b(bghit|bghiti|bghina|baghi|bagha|baghin|kayn|kayna|kaynin|wach|chno|ach|chnowa|chhal|bchhal|fin|fayn|fen|fina|3afak|lahyhfdk|siftli|sifto|syftli|wrini|wari|warini|tswira|tsawer|sowra|swr|tawsil|twssil|livraison|lmdina|mdina|zn9a|zen9a|dar|ra9m|hay|7ay|derb|darb|9rib|7da|ghali|n9ss|nqss|rkhis|akid|aked|akked|s7i7|kolchi|mzyan|mezian|ana|nta|ntiya|dyal|dial|diale|diali|dialk|dialo|dialhom|dialna|bgit|sift|tsift|3tini|bazzaf|kifach|chni|chnu|chhal|wach|fen|fayn|nta|ntiya|safi|wa5a|wa5ha|shih|sahi|smiti|smitk|nwaslo|nwaslha|syft|l'adresse|adresse|commande|produit|thaman|taman|raqem)\b/i.test(value)) {
+  if (hasLatin && /\b(bghit|bghiti|bghina|baghi|bagha|baghin|kayn|kayna|kaynin|wach|chno|ach|chnowa|chhal|bchhal|tmn|gali|ghali|ghalia|nkhdem|fin|fayn|fen|fina|3afak|lahyhfdk|siftli|sifto|syftli|wrini|wari|warini|tswira|tsawer|sowra|swr|tawsil|twssil|livraison|lmdina|mdina|zn9a|zen9a|dar|ra9m|hay|7ay|derb|darb|9rib|7da|n9ss|nqss|rkhis|akid|aked|akked|s7i7|kolchi|mzyan|mezian|ana|nta|ntiya|dyal|dial|diale|diali|dialk|dialo|dialhom|dialna|bgit|sift|tsift|3tini|bazzaf|kifach|chni|chnu|chhal|wach|fen|fayn|nta|ntiya|safi|wa5a|wa5ha|shih|sahi|smiti|smitk|nwaslo|nwaslha|syft|l'adresse|adresse|commande|produit|thaman|taman|raqem)\b/i.test(value)) {
     return "darija_arabic"
   }
   // Priority 3: Latin + French keywords means French.
@@ -3316,15 +3335,17 @@ export async function processIncomingMessage({
       isFinalConfirmationReply &&
       finalConfirmationMissingFields.length === 0
 
-    const runtimeContextBlock = buildRuntimeOrderStateBlock({
-      conversation,
-      messageText,
-      selectedItem,
-      stillMissingForAI,
-      lastAgentBeforeAI,
-      customerIntent: thinking.customerIntent,
-      agentLanguage: agent?.language,
-    })
+    const runtimeContextBlock = thinking.checkoutAllowed
+      ? buildRuntimeOrderStateBlock({
+          conversation,
+          messageText,
+          selectedItem,
+          stillMissingForAI,
+          lastAgentBeforeAI,
+          customerIntent: thinking.customerIntent,
+          agentLanguage: agent?.language,
+        })
+      : ""
     const aiResult = canAutoConfirm
       ? {
           reply: getAgentLang(agent?.language) === "french"
@@ -3347,6 +3368,7 @@ export async function processIncomingMessage({
         currentStage: conversation.stage,
         customerName: customer.name,
         runtimeContextBlock,
+        customerIntent: thinking.customerIntent,
       })
     let { reply, stage, score, orderConfirmed, sendImages, cancelOrder, quotaExceeded } = aiResult
    if (quotaExceeded) {
