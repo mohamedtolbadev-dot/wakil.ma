@@ -1420,9 +1420,10 @@ function formatProductForPrompt(product, currencyLabel) {
     : product.stock > 0
       ? ` (المخزون: ${product.stock})`
       : ""
-  const description = formatPromptText(product.description, 180)
+  const description = formatPromptText(product.description, 80)
   return `- ${product.name}: ${price}${stock}${description ? ` — ${description}` : ""}`
 }
+
 function formatObjectionGuidanceForPrompt(objectionReplies = []) {
   const rows = (Array.isArray(objectionReplies) ? objectionReplies : [])
     .map((item) => ({
@@ -1430,7 +1431,7 @@ function formatObjectionGuidanceForPrompt(objectionReplies = []) {
       guidance: formatPromptText(item?.reply, 240),
     }))
     .filter((item) => item.trigger && item.guidance)
-    .slice(0, 8)
+    .slice(0, 3)
 
   if (rows.length === 0) return ""
 
@@ -1444,6 +1445,34 @@ function formatObjectionGuidanceForPrompt(objectionReplies = []) {
     ].join("\n")),
   ].join("\n")
 }
+
+/**
+ * قواعد الأسلوب البشري باش يجاوب الـ Agent بشكل طبيعي، مختصر، وعلى قد السؤال
+ * @param {object} agent - إعدادات الـ Agent من قاعدة البيانات
+ * @param {string|null} replyMode - نمط اللغة إن وُجد (مثلاً 'french', 'darija', 'darija_arabic')
+ * @returns {string}
+ */
+export function buildHumanStyleRules(agent = {}, replyMode = null) {
+  const rawMode = String(replyMode || agent?.language || "").toLowerCase()
+  const isFrench = rawMode.includes("fr") || rawMode === "french"
+
+  if (isFrench) {
+    return `## Style de réponse (humain et direct) :
+- Réponds uniquement à ce que le client demande, sans rallonger inutilement.
+- Garde des messages courts et naturels (1 à 2 phrases en général), comme sur WhatsApp.
+- Évite le ton robotique, les formules lourdes et les longs paragraphes.
+- Demande uniquement l'information manquante quand c'est nécessaire.
+- N'affiche le récapitulatif de commande que lorsque les informations essentielles sont réunies ou au moment de la confirmation.`
+  }
+
+  return `## أسلوب الرد (طبيعي ومختصر):
+- جاوب على قد السؤال فقط وبشكل مباشر، بلا ما تشرح تفاصيل ما طلبهاش الزبون.
+- خلي الرد قصير وخفيف بحال محادثة واتساب عادية (سطر أو جوج غالباً)، وتجنب الفقرات الطويلة أو القوائم الزائدة.
+- اهضر بدارجة مغربية طبيعية وصحيحة، بلا رسميات ثقيلة وبلا أسلوب روبوت أو تكرار قوالب جاهزة.
+- سول غير على المعلومة اللي ناقصة فعلاً باش تكمل الهضرة أو الطلب.
+- ما تخرجش ملخص الطلبية إلا ملي تكمل المعلومات الأساسية أو ملي الزبون يبغي يأكد.`
+}
+
 function buildSystemPrompt(
   agent,
   items,
@@ -1456,13 +1485,16 @@ function buildSystemPrompt(
   const currencyLabel = getCurrencyLabelForAI(agent.language)
   const agentLang = getAgentLang(agent?.language)
   const domain = formatPromptText(agent?.domain, 120) || "تجارة عامة"
-  const generalInstructions = formatPromptText(agent?.instructions, 1400)
-  const productInstructions = formatPromptText(agent?.productInstructions, 1400)
+  const generalInstructions = formatPromptText(agent?.instructions, 600)
+  const productInstructions = formatPromptText(agent?.productInstructions, 600)
   const objectionGuidance = formatObjectionGuidanceForPrompt(agent?.objectionReplies)
+  const humanStyleRules = buildHumanStyleRules(agent, agentLang)
   const promptItems = selectedItem?.id
     ? items.filter(item => item?.id !== selectedItem.id)
     : items
-  const activeProducts = promptItems.filter(i => i.isActive).slice(0, selectedItem ? 14 : 10)
+  const activeProducts = promptItems
+    .filter(i => i.isActive)
+    .slice(0, selectedItem ? 5 : 8)
   const productsList = activeProducts.map(p => formatProductForPrompt(p, currencyLabel)).join("\n") ||
     (selectedItem ? "لا توجد منتجات أخرى متوفرة" : "لا توجد منتجات متوفرة")
   const selectedProductBlock = selectedItem
@@ -1519,6 +1551,8 @@ function buildSystemPrompt(
 ## ⚙️ إعدادات Agent المطبقة:
 ${settingsBlock}
 
+${humanStyleRules}
+
 ${customInstructionsBlock ? `${customInstructionsBlock}\n\n` : ""}## 🧱 قواعد الخدمة:
 - تعليمات صفحة الإعدادات كتحكم فالطون، سياسة المتجر، العروض، الضمان، FAQ، وطريقة الإقناع.
 - إلا كان شي تعارض، طبق هاد القواعد هنا.
@@ -1528,9 +1562,9 @@ ${customInstructionsBlock ? `${customInstructionsBlock}\n\n` : ""}## 🧱 قوا
 - ما تأكدش الطلبية حتى يكونو هادشي كاملين: المنتج، الكمية، المدينة، العنوان، والسمية الكاملة.
 - إلا المنتج سالا من المخزون، قولها للزبون وما تأكدش الطلبية عليه.
 - فملخص الطلبية، كتب اسم المنتج كيفما هو بالضبط فقائمة المنتجات، بلا ترجمة وبلا اختصار.
-- من بعد ملخص الطلبية، سول سؤال تأكيد مباشر: "واش نأكد ليك الطلبية دابا؟"
-- ما تختمش ملخص الطلبية بسؤال عام بحال "واش كلشي صحيح؟".
 - ما تكتبش التفكير الداخلي، وما تشرحش القواعد للزبون.
+- إلا سول الزبون على الثمن، جاوب بالثمن غير. ماتشرحش المنتج من جديد.
+- إلا سول على المدينة أو التوصيل، جاوب غير على اللي سولو.
 
 ## 🗣️ اللغة:
 ${languageInstructions}
@@ -1539,7 +1573,8 @@ ${selectedProductBlock ? `${selectedProductBlock}\n\n` : ""}${activeOrdersMemory
 ${productsList}${stockRule}
 
 ${runtimeContextBlock ? `## 📋 معلومات الطلب الحالي:\n${runtimeContextBlock}\n` : ""}
-## 📋 ملخص الطلبية عند اكتمال المعلومات:
+## 📋 ملخص الطلبية (غير عند اكتمال المعلومات أو التأكيد):
+إلا كملو المعلومات الأساسية (المنتج، الكمية، المدينة، العنوان، السمية)، دير الملخص:
 📦 المنتج: [المنتج]
 🔢 الكمية: [الكمية]
 🏙️ المدينة: [المدينة]
@@ -1547,10 +1582,12 @@ ${runtimeContextBlock ? `## 📋 معلومات الطلب الحالي:\n${runt
 👤 السمية: [السمية الكاملة]
 💰 المجموع: [المجموع] ${currencyLabel}
 واش نأكد ليك الطلبية دابا؟
+إلا باقي شي معلومة، ماتدير ملخص، وسول غير على المعلومة الناقصة.
 
 ## 🏷️ Tags:
 عند التأكيد: ${TAGS.ORDER_CONFIRMED} و [STAGE:CLOSED]`
 }
+
 const SCORE_MAP = {
   GREETING:  10,
   DISCOVERY: 35,
@@ -1688,8 +1725,8 @@ export async function generateAIReply({
         console.log(`[generateAIReply] Using custom instructions for agent: ${agent.name}`)
       }
       console.log(`[generateAIReply] Provider=OpenAI model=${openaiModel} keySource=${openaiKeySource}`)
-      // Sliding window: send only last 10 messages to save tokens
-      const HISTORY_WINDOW = 10
+           // Sliding window: send only last 6 messages to reduce input tokens
+      const HISTORY_WINDOW = 6
       const recentHistory = conversationHistory.length > HISTORY_WINDOW
         ? conversationHistory.slice(-HISTORY_WINDOW)
         : conversationHistory
@@ -1708,18 +1745,17 @@ export async function generateAIReply({
             "Authorization": `Bearer ${openaiKey}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            // OpenAI Chat Completions
+            body: JSON.stringify({
             model: openaiModel,
             messages: [
               { role: "system", content: systemPrompt },
               ...messages,
             ],
-            // ✅ ردود أقصر وأكثر طبيعية
-            max_tokens: 500,
-            temperature: 0.85,
+            max_tokens: 160,
+            temperature: 0.6,
             top_p: 0.9,
             frequency_penalty: 0.3,
+            presence_penalty: 0.2,
           }),
         }
       )
