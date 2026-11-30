@@ -653,6 +653,10 @@ function DetailsContent({ product, onClose, onEdit, onDelete, onLightbox, onNoti
     try { return product.images ? JSON.parse(product.images) : [] }
     catch { return [] }
   })()
+  const videos = (() => {
+    try { return product.videos ? JSON.parse(product.videos) : [] }
+    catch { return [] }
+  })()
   const variants = (() => {
     try { return product.variants ? JSON.parse(product.variants) : [] }
     catch { return [] }
