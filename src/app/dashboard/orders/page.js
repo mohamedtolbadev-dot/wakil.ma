@@ -8,8 +8,9 @@ import {
   ClipboardList, Search, Plus, Loader2, Trash2, ChevronDown,
   Package, Truck, CheckCircle2, Clock, XCircle, RefreshCw,
   Phone, User, Tag, DollarSign, MapPin, StickyNote, Hash, AlertTriangle, X,
-  MessageCircle, Download, ImageIcon, Upload, Palette, Building2,
+  Download, ImageIcon, Upload, Palette, Building2,
 } from "lucide-react"
+import WhatsAppIcon from "@/components/shared/WhatsAppIcon"
 
 /* ─── Messages (hardcoded strings → ar / fr) ─── */
 const messages = {
@@ -152,11 +153,11 @@ function useM() {
 
 /* ─── Status config ─── */
 const STATUS_CONFIG = {
-  PENDING:   { key: "orders.pending",   icon: Clock,        cls: "border-border bg-secondary text-muted-foreground" },
-  CONFIRMED: { key: "orders.confirmed", icon: CheckCircle2, cls: "border-brand-600/30 bg-transparent text-brand-700 dark:text-brand-300" },
-  SHIPPED:   { key: "orders.shipped",   icon: Truck,        cls: "border-brand-600/20 bg-brand-600/10 text-brand-700 dark:text-brand-300" },
-  DELIVERED: { key: "orders.delivered", icon: Package,      cls: "border-brand-600 bg-brand-600 text-white" },
-  CANCELLED: { key: "orders.cancelled", icon: XCircle,      cls: "border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400" },
+  PENDING:   { key: "orders.pending",   icon: Clock,        cls: "border-amber-500/60 bg-card text-amber-800 dark:text-amber-300", tile: "border-amber-700 bg-amber-600" },
+  CONFIRMED: { key: "orders.confirmed", icon: CheckCircle2, cls: "border-emerald-500/60 bg-card text-emerald-800 dark:text-emerald-300", tile: "border-emerald-700 bg-emerald-600" },
+  SHIPPED:   { key: "orders.shipped",   icon: Truck,        cls: "border-blue-500/60 bg-card text-blue-800 dark:text-blue-300", tile: "border-blue-700 bg-blue-600" },
+  DELIVERED: { key: "orders.delivered", icon: Package,      cls: "border-teal-600/60 bg-card text-teal-800 dark:text-teal-300", tile: "border-teal-700 bg-teal-600" },
+  CANCELLED: { key: "orders.cancelled", icon: XCircle,      cls: "border-red-500/60 bg-card text-red-700 dark:text-red-400", tile: "border-red-700 bg-red-600" },
 }
 
 const STATUS_ORDER = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"]
@@ -178,9 +179,13 @@ function useEscape(active, onEscape) {
   }, [active, onEscape])
 }
 
-function IconTile({ icon: Icon, size = 16, className = "" }) {
+function IconTile({ icon: Icon, size = 16, className = "", tone = "neutral" }) {
+  const toneCls = {
+    neutral: "border-slate-700 bg-slate-700 text-white",
+    blue: "border-blue-700 bg-blue-600 text-white",
+  }[tone]
   return (
-    <div className={cn("w-9 h-9 rounded-xl bg-brand-600/10 text-brand-600 flex items-center justify-center shrink-0", className)}>
+    <div className={cn("w-9 h-9 rounded-xl border flex items-center justify-center shrink-0", toneCls, className)}>
       <Icon size={size} />
     </div>
   )
@@ -336,8 +341,10 @@ function StatusBadge({ status }) {
   const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.PENDING
   const Icon = cfg.icon
   return (
-    <span className={cn("inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[12px] font-semibold border whitespace-nowrap", cfg.cls)}>
-      <Icon size={13} />
+    <span className={cn("inline-flex items-center gap-1.5 px-1.5 py-1 rounded-lg text-[12px] font-semibold border whitespace-nowrap", cfg.cls)}>
+      <span className={cn("w-5 h-5 rounded-md border flex items-center justify-center text-white shrink-0", cfg.tile)}>
+        <Icon size={12} />
+      </span>
       {t(cfg.key)}
     </span>
   )
@@ -347,8 +354,10 @@ function DeliveryBadge({ order }) {
   const label = order?.deliveryReference || order?.deliveryStatus || ""
   if (!label) return null
   return (
-    <span className="inline-flex items-center gap-1 rounded-md border border-brand-600/20 bg-brand-600/10 px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 dark:text-brand-300">
-      <Truck size={11} />
+    <span className="inline-flex items-center gap-1.5 rounded-md border border-blue-500/60 bg-card px-1.5 py-0.5 text-[11px] font-semibold text-blue-800 dark:text-blue-300">
+      <span className="w-5 h-5 rounded-md border border-blue-700 bg-blue-600 text-white flex items-center justify-center shrink-0">
+        <Truck size={11} />
+      </span>
       {label}
     </span>
   )
@@ -370,17 +379,20 @@ function getMissingFieldLabel(field, m) {
 }
 
 function confidenceTone(level) {
-  if (level === "high") return "border-brand-600/30 text-brand-700 dark:text-brand-300"
-  if (level === "medium") return "border-border text-foreground"
-  return "border-red-500/30 text-red-600 dark:text-red-400"
+  if (level === "high") return "border-emerald-500/60 text-emerald-800 dark:text-emerald-300"
+  if (level === "medium") return "border-amber-500/60 text-amber-800 dark:text-amber-300"
+  return "border-red-500/60 text-red-600 dark:text-red-400"
 }
 
 function ConfidenceBadge({ confidence }) {
   const m = useM()
   if (!confidence) return null
   return (
-    <span className={cn("inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg border bg-transparent", confidenceTone(confidence.level))}>
-      <CheckCircle2 size={12} />
+    <span className={cn("inline-flex items-center gap-1.5 text-[11px] font-bold px-1.5 py-1 rounded-lg border bg-card", confidenceTone(confidence.level))}>
+      <span className={cn("w-5 h-5 rounded-md border flex items-center justify-center text-white shrink-0",
+        confidence.level === "high" ? "border-emerald-700 bg-emerald-600" : confidence.level === "medium" ? "border-amber-700 bg-amber-600" : "border-red-700 bg-red-600")}>
+        <CheckCircle2 size={11} />
+      </span>
       {confidence.score}% {getConfidenceCopy(confidence, m)}
     </span>
   )
@@ -496,7 +508,15 @@ function StatusDropdown({ orderId, currentStatus, onUpdated, sendMessage, tracki
                     disabled && "opacity-40 cursor-not-allowed hover:bg-transparent"
                   )}
                 >
-                  <Icon size={14} className={cn("mt-0.5 shrink-0", s === "CANCELLED" ? "text-red-600" : "text-brand-600")} />
+                  <span className={cn("mt-0.5 w-6 h-6 rounded-md border flex items-center justify-center text-white shrink-0",
+                    s === "PENDING" ? "border-amber-700 bg-amber-600" :
+                    s === "CONFIRMED" ? "border-emerald-700 bg-emerald-600" :
+                    s === "SHIPPED" ? "border-blue-700 bg-blue-600" :
+                    s === "DELIVERED" ? "border-teal-700 bg-teal-600" :
+                    "border-red-700 bg-red-600"
+                  )}>
+                    <Icon size={13} />
+                  </span>
                   <span className="min-w-0">
                     <span className="block text-foreground">{t(cfg.key)}</span>
                     {(isCurrent || disabled) && (
@@ -527,8 +547,8 @@ function DeleteModal({ open, name, onConfirm, onCancel, isProcessing }) {
       <div className="relative w-full max-w-sm border border-border rounded-2xl shadow-xl overflow-hidden bg-card">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-red-500/10 flex items-center justify-center">
-              <AlertTriangle size={16} className="text-red-500" />
+            <div className="w-8 h-8 rounded-xl border border-red-700 bg-red-600 text-white flex items-center justify-center">
+              <AlertTriangle size={16} />
             </div>
             <p className="text-sm font-bold text-foreground">{t("orders.delete_title")}</p>
           </div>
@@ -720,7 +740,7 @@ function OrderDetailModal({ order, onClose, onStatusChange, onDeleteRequest, sen
                 {order.variant && <p className="truncate text-xs text-muted-foreground">{order.variant}</p>}
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
                   <span>{order.quantity || 1} ×</span>
-                  <span className="font-semibold text-accent-500 tabular-nums">{order.totalAmount || 0} {t("common.currency")}</span>
+                  <span className="font-semibold text-violet-700 dark:text-violet-300 tabular-nums">{order.totalAmount || 0} {t("common.currency")}</span>
                   <span>•</span>
                   <span className="truncate">{order.customerName || "—"}</span>
                 </div>
@@ -809,13 +829,13 @@ function OrderDetailModal({ order, onClose, onStatusChange, onDeleteRequest, sen
                   </div>
                 </div>
                 <div className="flex items-center gap-2 px-3 py-2.5">
-                  <DollarSign size={14} className="text-accent-500 shrink-0" />
+                  <DollarSign size={14} className="text-violet-700 dark:text-violet-300 shrink-0" />
                   <span className="text-muted-foreground text-xs">{t("orders.price")}</span>
                   <div className="ms-auto">
                     {isEditing ? (
                       <input type="number" min="0" className={cn(editInputCls, "w-20")} value={form.totalAmount} onChange={setField("totalAmount")} />
                     ) : (
-                      <span className="font-semibold text-accent-500 text-sm tabular-nums">{order.totalAmount || 0} {t("common.currency")}</span>
+                      <span className="font-semibold text-violet-700 dark:text-violet-300 text-sm tabular-nums">{order.totalAmount || 0} {t("common.currency")}</span>
                     )}
                   </div>
                 </div>
@@ -897,15 +917,15 @@ function OrderDetailModal({ order, onClose, onStatusChange, onDeleteRequest, sen
             {conversationLink ? (
               <a
                 href={conversationLink}
-                className="flex items-center justify-center w-9 h-9 rounded-lg border border-border text-muted-foreground hover:border-brand-600/40 hover:text-brand-600 transition-colors"
+                className="flex items-center justify-center w-9 h-9 rounded-lg border border-[#128C7E] bg-[#25D366] text-white hover:bg-[#128C7E] transition-colors"
                 title={t("orders.view_conv")}
                 aria-label={t("orders.view_conv")}
               >
-                <MessageCircle size={16} />
+                <WhatsAppIcon size={16} />
               </a>
             ) : (
-              <div className="flex items-center justify-center w-9 h-9 rounded-lg border border-border bg-secondary/50 text-muted-foreground/40 cursor-not-allowed">
-                <MessageCircle size={16} />
+              <div className="flex items-center justify-center w-9 h-9 rounded-lg border border-[#128C7E] bg-[#25D366] text-white cursor-not-allowed">
+                <WhatsAppIcon size={16} />
               </div>
             )}
 
@@ -975,8 +995,10 @@ function OrderCard({ order, onStatusChange, onDeleteRequest, sendMessage, onOpen
           </div>
           <div className="flex flex-wrap items-center justify-end gap-1.5">
             {needsReview && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-lg border border-border text-foreground">
-                <AlertTriangle size={11} className="text-brand-600" />
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-1.5 py-1 rounded-lg border border-amber-500/60 bg-card text-amber-800 dark:text-amber-300">
+                <span className="w-5 h-5 rounded-md border border-amber-700 bg-amber-600 text-white flex items-center justify-center shrink-0">
+                  <AlertTriangle size={11} />
+                </span>
                 {t("orders.needs_review") || m.needsReview}
               </span>
             )}
@@ -1006,7 +1028,7 @@ function OrderCard({ order, onStatusChange, onDeleteRequest, sendMessage, onOpen
         </div>
 
         <div className="flex items-center justify-between mt-auto pt-3 border-t border-border">
-          <span className="text-[14px] font-bold text-brand-600 tabular-nums">{order.totalAmount} {t("common.currency")}</span>
+          <span className="text-[14px] font-bold text-violet-700 dark:text-violet-300 tabular-nums">{order.totalAmount} {t("common.currency")}</span>
           <span className="text-[12px] text-muted-foreground">{date}</span>
         </div>
       </div>
@@ -1022,11 +1044,11 @@ function OrderCard({ order, onStatusChange, onDeleteRequest, sendMessage, onOpen
         {order.conversationId && (
           <a
             href={`/dashboard/conversations?id=${order.conversationId}`}
-            className="p-2 rounded-lg hover:bg-brand-600/10 text-muted-foreground hover:text-brand-600 transition-colors"
+            className="w-9 h-9 flex items-center justify-center rounded-lg border border-[#128C7E] bg-[#25D366] text-white hover:bg-[#128C7E] transition-colors"
             title={t("orders.view_conv")}
             aria-label={t("orders.view_conv")}
           >
-            <MessageCircle size={15} />
+            <WhatsAppIcon size={15} />
           </a>
         )}
         <button
@@ -1114,8 +1136,10 @@ function OrdersTable({
                           {qty} {qty > 1 ? m.itemMany : m.itemOne}
                         </span>
                         {needsReview && (
-                          <span className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-[10px] font-semibold text-foreground">
-                            <AlertTriangle size={10} className="text-brand-600" />
+                          <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/60 bg-card px-1 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                            <span className="w-4 h-4 rounded-sm border border-amber-700 bg-amber-600 text-white flex items-center justify-center shrink-0">
+                              <AlertTriangle size={9} />
+                            </span>
                             {m.review}
                           </span>
                         )}
@@ -1662,6 +1686,11 @@ export default function OrdersPage() {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         {stats.map(({ statusKey, translKey, count, icon: Icon }) => {
           const active = filterStatus === statusKey
+          const tile = statusKey === "PENDING" ? "border-amber-700 bg-amber-600"
+            : statusKey === "CONFIRMED" ? "border-emerald-700 bg-emerald-600"
+            : statusKey === "SHIPPED" ? "border-blue-700 bg-blue-600"
+            : statusKey === "DELIVERED" ? "border-teal-700 bg-teal-600"
+            : "border-red-700 bg-red-600"
           return (
             <button
               key={statusKey}
@@ -1674,7 +1703,9 @@ export default function OrdersPage() {
             >
               <div className="flex items-center justify-between">
                 <span className="text-xl font-bold text-foreground tabular-nums">{count}</span>
-                <Icon size={16} className="text-brand-600" />
+                <span className={cn("w-8 h-8 rounded-lg border flex items-center justify-center text-white shrink-0", tile)}>
+                  <Icon size={16} />
+                </span>
               </div>
               <p className="text-[12px] text-muted-foreground">{t(translKey)}</p>
             </button>
@@ -1682,8 +1713,10 @@ export default function OrdersPage() {
         })}
         <div className="flex flex-col gap-1.5 p-4 rounded-2xl border bg-card border-border text-start">
           <div className="flex items-center justify-between">
-            <span className="text-xl font-bold text-accent-500 tabular-nums">{totalRevenue.toLocaleString()}</span>
-            <DollarSign size={16} className="text-accent-500" />
+            <span className="text-xl font-bold text-violet-700 dark:text-violet-300 tabular-nums">{totalRevenue.toLocaleString()}</span>
+            <span className="w-8 h-8 rounded-lg border border-violet-700 bg-violet-600 text-white flex items-center justify-center shrink-0">
+              <DollarSign size={16} />
+            </span>
           </div>
           <p className="text-[12px] text-muted-foreground">{t("orders.total")}</p>
         </div>
@@ -1730,7 +1763,7 @@ export default function OrdersPage() {
       <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card px-4 py-3">
         <div className="flex flex-col lg:flex-row lg:items-center gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <IconTile icon={Truck} />
+            <IconTile icon={Truck} tone="blue" />
             <div className="min-w-0">
               <p className="text-[14px] font-bold text-foreground">{t("orders.delivery_workflow") || m.deliveryWorkflow}</p>
               <p className="text-[12px] text-muted-foreground truncate">

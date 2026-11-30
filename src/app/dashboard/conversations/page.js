@@ -5,13 +5,14 @@ import { useSearchParams, useRouter } from "next/navigation"
 import { conversationsAPI } from "@/lib/api"
 import { getStageConfig, getStageClassName, getScoreColor, timeAgo, getInitials, getToken } from "@/lib/helpers"
 import { cn } from "@/lib/utils"
-import { Search, Download, MessageCircle, Sparkles,
+import { Search, Download, Sparkles,
   Users, CheckCircle, AlertCircle, Loader2,
   RefreshCw, ChevronRight, Trash2, AlertTriangle,
   X, ShoppingBag, Send, Mic, Copy, Check, MoreVertical,
   Paperclip, ImageIcon, FileText, Video, Eye, Play, Pause,
 } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
+import WhatsAppIcon from "@/components/shared/WhatsAppIcon"
 
 /* ─────────────── Stage Label Helper ─────────────── */
 function useStageLabel() {
@@ -2255,8 +2256,8 @@ function MainLayout({
       {/* ── Header ── */}
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-secondary flex items-center justify-center">
-            <MessageCircle size={17} className="text-brand-600" />
+          <div className="w-8 h-8 rounded-lg border border-[#128C7E] bg-[#25D366] text-white flex items-center justify-center">
+            <WhatsAppIcon size={17} />
           </div>
           <div>
             <h1 className="text-xl font-bold text-foreground tracking-tight">{t('nav.conversations')}</h1>
