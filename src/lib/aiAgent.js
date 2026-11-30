@@ -583,7 +583,7 @@ function getPendingOrderSummaryMissingFields(summary, selectedItem = null) {
   const qty = Number(draft.quantity)
   if ((!Number.isFinite(qty) || qty < 1) && selectedItem?.askQuantity !== false) missing.push("quantity")
   if (!cleanExtractedCity(draft.city) || cleanExtractedCity(draft.city).length < 2) missing.push("city")
-  if (!cleanExtractedAddress(draft.address) || cleanExtractedAddress(draft.address).length < 8) missing.push("address")
+  if (!isPlausibleOrderAddress(draft.address, draft.city)) missing.push("address")
   if (!isPlausibleFullName(draft.customerName)) missing.push("name")
   return missing
 }
@@ -975,7 +975,10 @@ function hasOrderSummaryDetails(text) {
     /(?:🏠|adresse|address|العنوان|عنوان)/i,
     /(?:💰|total|المجموع|الثمن|\bdh\b|درهم)/i,
   ]
-  return summaryLabels.filter((pattern) => pattern.test(content)).length >= 3
+  if (summaryLabels.filter((pattern) => pattern.test(content)).length >= 3) return true
+  const hasNaturalSummaryCue = /(?:غادي\s+نلخص|نلخص(?:\s+ليك)?|ملخص|تلخيص|summary|r[ée]sum[ée]|r[ée]capitul)/i.test(content)
+  const hasOrderCue = /(?:الطلب|الطلبية|commande|order)/i.test(content)
+  return hasNaturalSummaryCue && hasOrderCue
 }
 function asksForOrderSummaryConfirmation(text) {
   const content = String(text || "")
@@ -1340,7 +1343,7 @@ function buildRuntimeOrderStateBlock({
         address: "العنوان",
         name: "السمية",
         stateHeader: "📋 حالة الطلب الحالية:",
-        nextQuestion: (field) => `→ السؤال الجاي: سول غير على ${field === "product" ? "المنتج" : field === "quantity" ? "الكمية" : field === "city" ? "المدينة" : field === "address" ? "العنوان" : field === "name" ? "السمية الكاملة" : field}.`,
+        nextQuestion: (field) => `→ السؤال الجاي: ${field === "city" ? "فأي مدينة بغيتي نوصلك؟" : `سول غير على ${field === "product" ? "المنتج" : field === "quantity" ? "الكمية" : field === "address" ? "العنوان" : field === "name" ? "السمية الكاملة" : field}.`}`,
         nextAction: "→ الخطوة الجاية: إذا الزبون وافق على الملخص، خرج [ORDER_CONFIRMED].",
         missingLock: (fields) => `⚠️ معلومات ناقصة: ${fields.map(f => f === "product" ? "المنتج" : f === "quantity" ? "الكمية" : f === "city" ? "المدينة" : f === "address" ? "العنوان" : f === "name" ? "السمية" : f).join(", ")}`,
         missingDesc: "- هاد المعلومات باقي ناقصة. سول غير على المعلومة الجاية. ما تخرجش [ORDER_CONFIRMED] حتى تجمع كلشي.",
@@ -3386,11 +3389,19 @@ export async function processIncomingMessage({
     console.log(`AI result: confirmed=${orderConfirmed}, stage=${stage}, cancelOrder=${cancelOrder}`)
     // ✅ GUARD: Only block DANGEROUS AI behavior — confirming or presenting summary with missing fields.
     // NEVER override normal conversation replies (the AI knows how to collect fields naturally).
-    if (stillMissingForAI.length > 0) {
-      const aiPresentedSummary = hasOrderSummaryDetails(reply) && asksForOrderSummaryConfirmation(reply)
+    const aiPresentedSummary = hasOrderSummaryDetails(reply) && asksForOrderSummaryConfirmation(reply)
+    const aiSummaryMissingFields = aiPresentedSummary
+      ? buildPendingOrderSummarySnapshot({ reply, conversation, selectedItem }).missingFields
+      : []
+    const missingFieldsForGuard = [...new Set([
+      ...stillMissingForAI,
+      ...aiSummaryMissingFields,
+      ...(isFinalConfirmationReply ? finalConfirmationMissingFields : []),
+    ])]
+    if (missingFieldsForGuard.length > 0) {
       if (orderConfirmed || aiPresentedSummary) {
-        console.warn(`[MissingFieldGuard] AI ${orderConfirmed ? "confirmed" : "summarized"} with missing fields: ${stillMissingForAI.join(", ")}. Forcing ask reply.`)
-        const nextMissing = stillMissingForAI[0]
+        console.warn(`[MissingFieldGuard] AI ${orderConfirmed ? "confirmed" : "summarized"} with missing fields: ${missingFieldsForGuard.join(", ")}. Forcing ask reply.`)
+        const nextMissing = missingFieldsForGuard[0]
         const replyMode = resolveReplyCommunicationMode(agent?.language, messageText)
         const forcedAsk = (() => {
           if (replyMode === "french") {
@@ -3405,7 +3416,7 @@ export async function processIncomingMessage({
             if (nextMissing === "name") return "باقي غير السمية الكاملة ديالك باش نكملو الطلبية."
             if (nextMissing === "product") return "شنو هو المنتج اللي بغيتي نأكد ليك بالضبط؟"
             if (nextMissing === "quantity") return "شحال من وحدة بغيتي بالضبط؟"
-            if (nextMissing === "city") return "فين نوصلوها ليك؟ عطيني المدينة."
+            if (nextMissing === "city") return "فأي مدينة بغيتي نوصلك؟"
             if (nextMissing === "address") return "عافاك عطيني العنوان مزيان: الحي، الزنقة، وشي علامة قريبة."
             return "باقي خاصني معلومة وحدة باش نكملو الطلبية."
           }
@@ -3413,7 +3424,7 @@ export async function processIncomingMessage({
           if (nextMissing === "name") return "بقي فقط الاسم الكامل لإكمال الطلب."
           if (nextMissing === "product") return "ما هو المنتج الذي تريد تأكيده بالضبط؟"
           if (nextMissing === "quantity") return "كم الكمية المطلوبة بالضبط؟"
-          if (nextMissing === "city") return "ممتاز. ما هي المدينة أو المنطقة؟"
+          if (nextMissing === "city") return "في أي مدينة تريد التوصيل؟"
           if (nextMissing === "address") return "ممتاز. ما هو العنوان الكامل للتوصيل؟"
           return "تنقصنا معلومة واحدة لإكمال الطلب."
         })()
@@ -3562,7 +3573,7 @@ export async function processIncomingMessage({
 
       if (!selectedItem) missing.push("product")
       if (!extractedCity || extractedCity.length < 2) missing.push("city")
-      if (!extractedAddress || extractedAddress.length < 8) missing.push("address")
+      if (!isPlausibleOrderAddress(extractedAddress, extractedCity)) missing.push("address")
       if (!extractedQty || extractedQty < 1) missing.push("quantity")
       if (!extractedCustomerName) missing.push("name")
 
@@ -3584,7 +3595,7 @@ export async function processIncomingMessage({
           if (replyMode === "darija_arabic") {
             if (nextMissing === "product") return "شنو المنتج اللي بغيتي تطلب بالضبط؟"
             if (nextMissing === "quantity") return "شحال بغيتي من وحدة؟"
-            if (nextMissing === "city") return "فين نوصلو ليك؟ عطيني المدينة."
+            if (nextMissing === "city") return "فأي مدينة بغيتي نوصلك؟"
             if (nextMissing === "address") return "عافاك عطيني العنوان مزيان: الحي، الزنقة، ورقم الدار إلا كاين."
             if (nextMissing === "name") return "باقي غير السمية الكاملة ديالك باش نأكد الطلب."
             return "باقي خاصني غير معلومة وحدة ونكمل ليك الطلب."
