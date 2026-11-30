@@ -308,11 +308,11 @@ function StatCard({ label, rawValue, display, sub, icon: Icon, isUp = true, dela
     return () => clearTimeout(t)
   }, [delay])
   const tone = {
-    blue: { tile: "border-blue-700 bg-blue-600 text-white", text: "text-blue-700 dark:text-blue-300" },
-    emerald: { tile: "border-emerald-700 bg-emerald-600 text-white", text: "text-emerald-700 dark:text-emerald-300" },
-    amber: { tile: "border-amber-700 bg-amber-600 text-white", text: "text-amber-700 dark:text-amber-300" },
-    violet: { tile: "border-violet-700 bg-violet-600 text-white", text: "text-violet-700 dark:text-violet-300" },
-    whatsapp: { tile: "border-[#128C7E] bg-[#25D366] text-white", text: "text-emerald-700 dark:text-emerald-300" },
+    blue: { tile: "text-blue-700", text: "text-blue-700 dark:text-blue-300" },
+    emerald: { tile: "text-emerald-700", text: "text-emerald-700 dark:text-emerald-300" },
+    amber: { tile: "text-amber-700", text: "text-amber-700 dark:text-amber-300" },
+    violet: { tile: "text-violet-700", text: "text-violet-700 dark:text-violet-300" },
+    whatsapp: { tile: "text-[#128C7E]", text: "text-emerald-700 dark:text-emerald-300" },
   }[accent]
   return (
     <div
@@ -325,7 +325,7 @@ function StatCard({ label, rawValue, display, sub, icon: Icon, isUp = true, dela
     >
       <div className="flex items-start justify-between mb-4">
         <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
-        <div className={cn("w-8 h-8 rounded-lg border flex items-center justify-center group-hover:scale-110 transition-transform duration-300", tone?.tile || "border-violet-700 bg-violet-600 text-white")}>
+        <div className={cn("w-8 h-8 rounded-lg border border-border bg-card flex items-center justify-center group-hover:scale-110 transition-transform duration-300", tone?.tile || "text-violet-700")}>
           <Icon size={16} />
         </div>
       </div>
@@ -349,11 +349,11 @@ function ExtraStatCard({ label, value, icon: Icon, delay = 0, tone = "brand" }) 
     return () => clearTimeout(t)
   }, [delay])
   const toneCls = {
-    blue: "border-blue-700 bg-blue-600 text-white",
-    emerald: "border-emerald-700 bg-emerald-600 text-white",
-    amber: "border-amber-700 bg-amber-600 text-white",
-    rose: "border-rose-700 bg-rose-600 text-white",
-    brand: "border-violet-700 bg-violet-600 text-white",
+    blue: "text-blue-700",
+    emerald: "text-emerald-700",
+    amber: "text-amber-700",
+    rose: "text-rose-700",
+    brand: "text-violet-700",
   }[tone]
   const textCls = toneCls.includes("blue") ? "text-blue-700 dark:text-blue-300" : toneCls.includes("emerald") ? "text-emerald-700 dark:text-emerald-300" : toneCls.includes("amber") ? "text-amber-700 dark:text-amber-300" : toneCls.includes("rose") ? "text-rose-700 dark:text-rose-300" : "text-brand-700 dark:text-brand-300"
   return (
@@ -365,7 +365,7 @@ function ExtraStatCard({ label, value, icon: Icon, delay = 0, tone = "brand" }) 
         transition: "opacity 0.45s ease, transform 0.45s ease",
       }}
     >
-      <div className={cn("w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300", toneCls)}>
+      <div className={cn("w-10 h-10 rounded-xl border border-border bg-card flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300", toneCls)}>
         <Icon size={19} />
       </div>
       <div>
@@ -429,8 +429,8 @@ export default function AnalyticsPage() {
   /* ── Error ── */
   if (error || !stats) return (
     <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
-      <div className="w-12 h-12 rounded-full border border-red-200 bg-red-50 flex items-center justify-center">
-        <AlertCircle size={20} className="text-red-500" />
+      <div className="w-12 h-12 rounded-full border border-border bg-card flex items-center justify-center">
+        <AlertCircle size={20} className="text-red-700" />
       </div>
       <div className="text-center">
         <p className="text-sm font-semibold text-foreground">{t('common.load_error')}</p>
@@ -450,7 +450,7 @@ export default function AnalyticsPage() {
       {/* ── 1. Header ── */}
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg border border-violet-700 bg-violet-600 text-white flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg border border-border bg-card text-violet-700 flex items-center justify-center">
             <BarChart3 size={17} />
           </div>
           <div>
@@ -490,7 +490,7 @@ export default function AnalyticsPage() {
         <div className="bg-card border border-border rounded-xl p-5 hover:shadow-lg hover:border-brand-300 transition-all duration-300 group">
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg border border-blue-700 bg-blue-600 text-white flex items-center justify-center transition-transform group-hover:scale-110">
+              <div className="w-8 h-8 rounded-lg border border-border bg-card text-blue-700 flex items-center justify-center transition-transform group-hover:scale-110">
                 <BarChart3 size={15} />
               </div>
               <p className="text-[15px] font-semibold">{t('nav.conversations')}</p>
@@ -514,7 +514,7 @@ export default function AnalyticsPage() {
         {/* Stages */}
         <div className="bg-card border border-border rounded-xl p-5 hover:shadow-lg hover:border-brand-300 transition-all duration-300 group">
           <div className="flex items-center gap-3 mb-6">
-            <div className="w-8 h-8 rounded-lg border border-teal-700 bg-teal-600 text-white flex items-center justify-center transition-transform group-hover:scale-110">
+            <div className="w-8 h-8 rounded-lg border border-border bg-card text-teal-700 flex items-center justify-center transition-transform group-hover:scale-110">
               <Users size={15} />
             </div>
             <p className="text-[15px] font-semibold">{t('dash.funnel_title')}</p>
@@ -549,7 +549,7 @@ export default function AnalyticsPage() {
       {/* ── 4. Objection Reasons ── */}
       <div className="bg-card border border-border rounded-xl p-5 hover:shadow-lg hover:border-brand-300 transition-all duration-300 group">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-8 h-8 rounded-lg border border-rose-700 bg-rose-600 text-white flex items-center justify-center transition-transform group-hover:scale-110">
+          <div className="w-8 h-8 rounded-lg border border-border bg-card text-rose-700 flex items-center justify-center transition-transform group-hover:scale-110">
             <TrendingDown size={15} />
           </div>
           <p className="text-[15px] font-semibold">{t('analytics.objections')}</p>
@@ -578,7 +578,7 @@ export default function AnalyticsPage() {
         {/* Top Products by Orders */}
         <div className="bg-card border border-border rounded-xl p-5 hover:shadow-lg hover:border-brand-300 transition-all duration-300 group">
           <div className="flex items-center gap-3 mb-5">
-            <div className="w-8 h-8 rounded-lg border border-emerald-700 bg-emerald-600 text-white flex items-center justify-center transition-transform group-hover:scale-110">
+            <div className="w-8 h-8 rounded-lg border border-border bg-card text-emerald-700 flex items-center justify-center transition-transform group-hover:scale-110">
               <ShoppingBag size={15} />
             </div>
             <p className="text-[15px] font-semibold">{t('analytics.top_products')}</p>
@@ -609,7 +609,7 @@ export default function AnalyticsPage() {
         {/* Top Products by Questions */}
         <div className="bg-card border border-border rounded-xl p-5 hover:shadow-lg hover:border-brand-300 transition-all duration-300 group">
           <div className="flex items-center gap-3 mb-5">
-            <div className="w-8 h-8 rounded-lg border border-amber-700 bg-amber-600 text-white flex items-center justify-center transition-transform group-hover:scale-110">
+            <div className="w-8 h-8 rounded-lg border border-border bg-card text-amber-700 flex items-center justify-center transition-transform group-hover:scale-110">
               <Zap size={15} />
             </div>
             <p className="text-[15px] font-semibold">{t('analytics.most_asked')}</p>

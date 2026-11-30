@@ -69,16 +69,16 @@ const AnimatedNumber = memo(function AnimatedNumber({ value, suffix = "" }) {
 /* ─────────────── Shared: icon tile ─────────────── */
 function IconTile({ icon: Icon, size = 17, className = "", accent = false }) {
   const accentTone = {
-    blue: "border-blue-700 bg-blue-600 text-white",
-    emerald: "border-emerald-700 bg-emerald-600 text-white",
-    amber: "border-amber-700 bg-amber-600 text-white",
-    violet: "border-violet-700 bg-violet-600 text-white",
-    whatsapp: "border-[#128C7E] bg-[#25D366] text-white",
+    blue: "text-blue-700 dark:text-blue-300",
+    emerald: "text-emerald-700 dark:text-emerald-300",
+    amber: "text-amber-700 dark:text-amber-300",
+    violet: "text-brand-700 dark:text-brand-300",
+    whatsapp: "text-emerald-700 dark:text-emerald-300",
   }[accent]
   return (
     <div className={cn(
-      "w-9 h-9 rounded-xl border flex items-center justify-center shrink-0",
-      accentTone || (accent ? "border-slate-700 bg-slate-700 text-white" : "border-violet-700 bg-violet-600 text-white"),
+      "w-9 h-9 rounded-xl border border-border bg-card flex items-center justify-center shrink-0",
+      accentTone || (accent ? "text-slate-700" : "text-violet-700"),
       className
     )}>
       <Icon size={size} />
@@ -178,10 +178,10 @@ function StatCard({ icon, label, value, suffix = "", badge, delay = 0, accent = 
 /* ─────────────── Delivery Overview ─────────────── */
 function DeliveryOverview({ delivery = {}, onManage, t }) {
   const items = [
-    { key: "ready", icon: Clock, tile: "border-amber-700 bg-amber-600", label: t("dash.delivery_ready"), value: delivery.readyToExport || 0 },
-    { key: "exported", icon: Package, tile: "border-violet-700 bg-violet-600", label: t("dash.delivery_exported"), value: delivery.exportedPending || 0 },
-    { key: "transit", icon: Truck, tile: "border-blue-700 bg-blue-600", label: t("dash.delivery_in_transit"), value: delivery.inTransit || 0 },
-    { key: "delivered", icon: CheckCircle2, tile: "border-emerald-700 bg-emerald-600", label: t("dash.delivery_delivered"), value: delivery.delivered || 0 },
+    { key: "ready", icon: Clock, tile: "text-amber-700", label: t("dash.delivery_ready"), value: delivery.readyToExport || 0 },
+    { key: "exported", icon: Package, tile: "text-violet-700", label: t("dash.delivery_exported"), value: delivery.exportedPending || 0 },
+    { key: "transit", icon: Truck, tile: "text-blue-700", label: t("dash.delivery_in_transit"), value: delivery.inTransit || 0 },
+    { key: "delivered", icon: CheckCircle2, tile: "text-emerald-700", label: t("dash.delivery_delivered"), value: delivery.delivered || 0 },
   ]
   const successRate = Math.max(0, Math.min(100, Number(delivery.successRate || 0)))
 
@@ -208,7 +208,7 @@ function DeliveryOverview({ delivery = {}, onManage, t }) {
         {items.map(({ key, icon: Icon, tile, label, value }) => (
           <div key={key} className="rounded-xl border border-border px-3 py-3">
             <div className="flex items-center justify-between gap-2">
-              <span className={cn("w-8 h-8 rounded-lg border flex items-center justify-center text-white shrink-0", tile)}>
+              <span className={cn("w-8 h-8 rounded-lg border border-border bg-card flex items-center justify-center shrink-0", tile)}>
                 <Icon size={15} />
               </span>
               <span className="text-xl font-bold tabular-nums text-foreground">{value}</span>
@@ -601,7 +601,7 @@ export default function DashboardPage() {
   if (error || !stats) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
-        <div className="w-12 h-12 rounded-2xl border border-brand-600/30 text-brand-600 flex items-center justify-center">
+        <div className="w-12 h-12 rounded-2xl border border-border bg-card text-violet-700 flex items-center justify-center">
           <AlertCircle size={22} />
         </div>
         <div className="text-center max-w-sm px-4">
@@ -745,7 +745,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard icon={WhatsAppIcon} label={t("dash.today_convs")} value={stats.todayConversations} badge="+12%" delay={0} accent="whatsapp" />
         <StatCard icon={ShoppingBag} label={t("dash.today_sales")} value={stats.todaySales} badge={`${stats.conversionRate}%`} delay={80} accent="emerald" />
-        <StatCard icon={Sparkles} label={t("dash.pitching")} value={stats.pitching} badge="Agent" delay={160} accent="amber" />
+        <StatCard icon={Bot} label={t("dash.pitching")} value={stats.pitching} badge="Agent" delay={160} accent="amber" />
         <StatCard icon={BarChart3} label={t("dash.today_revenue")} value={stats.todayRevenue || 0} suffix={` ${t("common.currency")}`} delay={240} accent="violet" />
       </div>
 
@@ -981,7 +981,7 @@ export default function DashboardPage() {
                   className="flex-1 flex flex-col items-center gap-1.5 py-2 rounded-xl hover:bg-secondary/60 transition-colors group"
                 >
                   {href === "/dashboard/conversations" ? (
-                    <span className="w-9 h-9 rounded-lg border border-[#128C7E] bg-[#25D366] text-white flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <span className="w-9 h-9 rounded-lg border border-border bg-card text-[#128C7E] flex items-center justify-center group-hover:scale-105 transition-transform">
                       <Icon size={17} />
                     </span>
                   ) : (

@@ -153,11 +153,11 @@ function useM() {
 
 /* ─── Status config ─── */
 const STATUS_CONFIG = {
-  PENDING:   { key: "orders.pending",   icon: Clock,        cls: "border-amber-500/60 bg-card text-amber-800 dark:text-amber-300", tile: "border-amber-700 bg-amber-600" },
-  CONFIRMED: { key: "orders.confirmed", icon: CheckCircle2, cls: "border-emerald-500/60 bg-card text-emerald-800 dark:text-emerald-300", tile: "border-emerald-700 bg-emerald-600" },
-  SHIPPED:   { key: "orders.shipped",   icon: Truck,        cls: "border-blue-500/60 bg-card text-blue-800 dark:text-blue-300", tile: "border-blue-700 bg-blue-600" },
-  DELIVERED: { key: "orders.delivered", icon: Package,      cls: "border-teal-600/60 bg-card text-teal-800 dark:text-teal-300", tile: "border-teal-700 bg-teal-600" },
-  CANCELLED: { key: "orders.cancelled", icon: XCircle,      cls: "border-red-500/60 bg-card text-red-700 dark:text-red-400", tile: "border-red-700 bg-red-600" },
+  PENDING:   { key: "orders.pending",   icon: Clock,        cls: "border-amber-500/60 bg-card text-amber-800 dark:text-amber-300", tile: "text-amber-700" },
+  CONFIRMED: { key: "orders.confirmed", icon: CheckCircle2, cls: "border-emerald-500/60 bg-card text-emerald-800 dark:text-emerald-300", tile: "text-emerald-700" },
+  SHIPPED:   { key: "orders.shipped",   icon: Truck,        cls: "border-blue-500/60 bg-card text-blue-800 dark:text-blue-300", tile: "text-blue-700" },
+  DELIVERED: { key: "orders.delivered", icon: Package,      cls: "border-teal-600/60 bg-card text-teal-800 dark:text-teal-300", tile: "text-teal-700" },
+  CANCELLED: { key: "orders.cancelled", icon: XCircle,      cls: "border-red-500/60 bg-card text-red-700 dark:text-red-400", tile: "text-red-700" },
 }
 
 const STATUS_ORDER = ["PENDING", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED"]
@@ -181,11 +181,11 @@ function useEscape(active, onEscape) {
 
 function IconTile({ icon: Icon, size = 16, className = "", tone = "neutral" }) {
   const toneCls = {
-    neutral: "border-slate-700 bg-slate-700 text-white",
-    blue: "border-blue-700 bg-blue-600 text-white",
+    neutral: "text-violet-700",
+    blue: "text-blue-700",
   }[tone]
   return (
-    <div className={cn("w-9 h-9 rounded-xl border flex items-center justify-center shrink-0", toneCls, className)}>
+    <div className={cn("w-9 h-9 rounded-xl border border-border bg-card flex items-center justify-center shrink-0", toneCls, className)}>
       <Icon size={size} />
     </div>
   )
@@ -342,7 +342,7 @@ function StatusBadge({ status }) {
   const Icon = cfg.icon
   return (
     <span className={cn("inline-flex items-center gap-1.5 px-1.5 py-1 rounded-lg text-[12px] font-semibold border whitespace-nowrap", cfg.cls)}>
-      <span className={cn("w-5 h-5 rounded-md border flex items-center justify-center text-white shrink-0", cfg.tile)}>
+      <span className={cn("w-5 h-5 rounded-md border border-border bg-card flex items-center justify-center shrink-0", cfg.tile)}>
         <Icon size={12} />
       </span>
       {t(cfg.key)}
@@ -355,7 +355,7 @@ function DeliveryBadge({ order }) {
   if (!label) return null
   return (
     <span className="inline-flex items-center gap-1.5 rounded-md border border-blue-500/60 bg-card px-1.5 py-0.5 text-[11px] font-semibold text-blue-800 dark:text-blue-300">
-      <span className="w-5 h-5 rounded-md border border-blue-700 bg-blue-600 text-white flex items-center justify-center shrink-0">
+      <span className="w-5 h-5 rounded-md border border-border bg-card text-blue-700 flex items-center justify-center shrink-0">
         <Truck size={11} />
       </span>
       {label}
@@ -389,8 +389,8 @@ function ConfidenceBadge({ confidence }) {
   if (!confidence) return null
   return (
     <span className={cn("inline-flex items-center gap-1.5 text-[11px] font-bold px-1.5 py-1 rounded-lg border bg-card", confidenceTone(confidence.level))}>
-      <span className={cn("w-5 h-5 rounded-md border flex items-center justify-center text-white shrink-0",
-        confidence.level === "high" ? "border-emerald-700 bg-emerald-600" : confidence.level === "medium" ? "border-amber-700 bg-amber-600" : "border-red-700 bg-red-600")}>
+      <span className={cn("w-5 h-5 rounded-md border border-border bg-card flex items-center justify-center shrink-0",
+        confidence.level === "high" ? "text-emerald-700" : confidence.level === "medium" ? "text-amber-700" : "text-red-700")}>
         <CheckCircle2 size={11} />
       </span>
       {confidence.score}% {getConfidenceCopy(confidence, m)}
@@ -508,13 +508,7 @@ function StatusDropdown({ orderId, currentStatus, onUpdated, sendMessage, tracki
                     disabled && "opacity-40 cursor-not-allowed hover:bg-transparent"
                   )}
                 >
-                  <span className={cn("mt-0.5 w-6 h-6 rounded-md border flex items-center justify-center text-white shrink-0",
-                    s === "PENDING" ? "border-amber-700 bg-amber-600" :
-                    s === "CONFIRMED" ? "border-emerald-700 bg-emerald-600" :
-                    s === "SHIPPED" ? "border-blue-700 bg-blue-600" :
-                    s === "DELIVERED" ? "border-teal-700 bg-teal-600" :
-                    "border-red-700 bg-red-600"
-                  )}>
+                  <span className={cn("mt-0.5 w-6 h-6 rounded-md border border-border bg-card flex items-center justify-center shrink-0", cfg.tile)}>
                     <Icon size={13} />
                   </span>
                   <span className="min-w-0">
@@ -547,7 +541,7 @@ function DeleteModal({ open, name, onConfirm, onCancel, isProcessing }) {
       <div className="relative w-full max-w-sm border border-border rounded-2xl shadow-xl overflow-hidden bg-card">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl border border-red-700 bg-red-600 text-white flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl border border-border bg-card text-red-700 flex items-center justify-center">
               <AlertTriangle size={16} />
             </div>
             <p className="text-sm font-bold text-foreground">{t("orders.delete_title")}</p>
@@ -917,14 +911,14 @@ function OrderDetailModal({ order, onClose, onStatusChange, onDeleteRequest, sen
             {conversationLink ? (
               <a
                 href={conversationLink}
-                className="flex items-center justify-center w-9 h-9 rounded-lg border border-[#128C7E] bg-[#25D366] text-white hover:bg-[#128C7E] transition-colors"
+                className="flex items-center justify-center w-9 h-9 rounded-lg border border-border bg-card text-[#128C7E] hover:border-[#128C7E] transition-colors"
                 title={t("orders.view_conv")}
                 aria-label={t("orders.view_conv")}
               >
                 <WhatsAppIcon size={16} />
               </a>
             ) : (
-              <div className="flex items-center justify-center w-9 h-9 rounded-lg border border-[#128C7E] bg-[#25D366] text-white cursor-not-allowed">
+              <div className="flex items-center justify-center w-9 h-9 rounded-lg border border-border bg-card text-[#128C7E] cursor-not-allowed">
                 <WhatsAppIcon size={16} />
               </div>
             )}
@@ -996,7 +990,7 @@ function OrderCard({ order, onStatusChange, onDeleteRequest, sendMessage, onOpen
           <div className="flex flex-wrap items-center justify-end gap-1.5">
             {needsReview && (
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-1.5 py-1 rounded-lg border border-amber-500/60 bg-card text-amber-800 dark:text-amber-300">
-                <span className="w-5 h-5 rounded-md border border-amber-700 bg-amber-600 text-white flex items-center justify-center shrink-0">
+                <span className="w-5 h-5 rounded-md border border-border bg-card text-amber-700 flex items-center justify-center shrink-0">
                   <AlertTriangle size={11} />
                 </span>
                 {t("orders.needs_review") || m.needsReview}
@@ -1044,7 +1038,7 @@ function OrderCard({ order, onStatusChange, onDeleteRequest, sendMessage, onOpen
         {order.conversationId && (
           <a
             href={`/dashboard/conversations?id=${order.conversationId}`}
-            className="w-9 h-9 flex items-center justify-center rounded-lg border border-[#128C7E] bg-[#25D366] text-white hover:bg-[#128C7E] transition-colors"
+            className="w-9 h-9 flex items-center justify-center rounded-lg border border-border bg-card text-[#128C7E] hover:border-[#128C7E] transition-colors"
             title={t("orders.view_conv")}
             aria-label={t("orders.view_conv")}
           >
@@ -1137,7 +1131,7 @@ function OrdersTable({
                         </span>
                         {needsReview && (
                           <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/60 bg-card px-1 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
-                            <span className="w-4 h-4 rounded-sm border border-amber-700 bg-amber-600 text-white flex items-center justify-center shrink-0">
+                            <span className="w-4 h-4 rounded-sm border border-border bg-card text-amber-700 flex items-center justify-center shrink-0">
                               <AlertTriangle size={9} />
                             </span>
                             {m.review}
@@ -1686,11 +1680,11 @@ export default function OrdersPage() {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         {stats.map(({ statusKey, translKey, count, icon: Icon }) => {
           const active = filterStatus === statusKey
-          const tile = statusKey === "PENDING" ? "border-amber-700 bg-amber-600"
-            : statusKey === "CONFIRMED" ? "border-emerald-700 bg-emerald-600"
-            : statusKey === "SHIPPED" ? "border-blue-700 bg-blue-600"
-            : statusKey === "DELIVERED" ? "border-teal-700 bg-teal-600"
-            : "border-red-700 bg-red-600"
+          const tile = statusKey === "PENDING" ? "text-amber-700"
+            : statusKey === "CONFIRMED" ? "text-emerald-700"
+            : statusKey === "SHIPPED" ? "text-blue-700"
+            : statusKey === "DELIVERED" ? "text-teal-700"
+            : "text-red-700"
           return (
             <button
               key={statusKey}
@@ -1703,7 +1697,7 @@ export default function OrdersPage() {
             >
               <div className="flex items-center justify-between">
                 <span className="text-xl font-bold text-foreground tabular-nums">{count}</span>
-                <span className={cn("w-8 h-8 rounded-lg border flex items-center justify-center text-white shrink-0", tile)}>
+                <span className={cn("w-8 h-8 rounded-lg border border-border bg-card flex items-center justify-center shrink-0", tile)}>
                   <Icon size={16} />
                 </span>
               </div>
@@ -1714,7 +1708,7 @@ export default function OrdersPage() {
         <div className="flex flex-col gap-1.5 p-4 rounded-2xl border bg-card border-border text-start">
           <div className="flex items-center justify-between">
             <span className="text-xl font-bold text-violet-700 dark:text-violet-300 tabular-nums">{totalRevenue.toLocaleString()}</span>
-            <span className="w-8 h-8 rounded-lg border border-violet-700 bg-violet-600 text-white flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-lg border border-border bg-card text-violet-700 flex items-center justify-center shrink-0">
               <DollarSign size={16} />
             </span>
           </div>

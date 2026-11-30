@@ -2037,8 +2037,8 @@ function ConversationsContent() {
 
   if (error) return (
     <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
-      <div className="w-12 h-12 rounded-full border border-red-200 bg-red-50 flex items-center justify-center">
-        <AlertCircle size={22} className="text-red-500" />
+      <div className="w-12 h-12 rounded-full border border-border bg-card flex items-center justify-center">
+        <AlertCircle size={22} className="text-red-700" />
       </div>
       <div className="text-center">
         <p className="text-sm font-semibold text-foreground">{t('common.load_error')}</p>
@@ -2256,7 +2256,7 @@ function MainLayout({
       {/* ── Header ── */}
       <div className="flex justify-between items-center">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg border border-[#128C7E] bg-[#25D366] text-white flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg border border-border bg-card text-[#128C7E] flex items-center justify-center">
             <WhatsAppIcon size={17} />
           </div>
           <div>
@@ -2402,8 +2402,8 @@ function MainLayout({
           >
             <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-red-500/5">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-red-500/10 flex items-center justify-center">
-                  <AlertTriangle size={16} className="text-red-500" />
+                <div className="w-8 h-8 rounded-lg border border-border bg-card flex items-center justify-center">
+                  <AlertTriangle size={16} className="text-red-700" />
                 </div>
                 <p className="text-sm font-bold text-red-500">{t('conv.delete_title')}</p>
               </div>
@@ -2445,8 +2445,8 @@ function MainLayout({
           >
             <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-red-500/5">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-red-500/10 flex items-center justify-center">
-                  <AlertTriangle size={16} className="text-red-500" />
+                <div className="w-8 h-8 rounded-lg border border-border bg-card flex items-center justify-center">
+                  <AlertTriangle size={16} className="text-red-700" />
                 </div>
                 <p className="text-sm font-bold text-red-500">{t('conv.message_delete_title')}</p>
               </div>
