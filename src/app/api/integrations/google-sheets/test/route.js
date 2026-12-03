@@ -46,6 +46,10 @@ export async function POST(request) {
     })
   } catch (error) {
     if (error instanceof GoogleSheetsApiError) {
+      console.error("POST Google Sheets connection test failed:", {
+        status: error.status,
+        reason: error.reason,
+      })
       return errorResponse(error.message, error.status)
     }
     console.error("POST Google Sheets connection test failed:", error?.message || error)

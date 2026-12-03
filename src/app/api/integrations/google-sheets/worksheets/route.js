@@ -25,6 +25,10 @@ export async function GET(request) {
     })
   } catch (error) {
     if (error instanceof GoogleSheetsApiError) {
+      console.error("GET Google Sheets worksheets request failed:", {
+        status: error.status,
+        reason: error.reason,
+      })
       return errorResponse(error.message, error.status)
     }
     console.error("GET Google Sheets worksheets failed:", error?.message || error)
