@@ -112,6 +112,10 @@ export async function PUT(request, { params }) {
 
     const existing = await prisma.order.findFirst({ where: { id, userId: user.id } })
     if (!existing) return errorResponse("الطلبية غير موجودة", 404)
+    const googleSheetsLink = await prisma.googleSheetsOrderLink.findUnique({
+      where: { orderId: existing.id },
+      select: { id: true },
+    })
 
     // ✅ Validate quantity if provided
     let finalQuantity = existing.quantity
@@ -152,7 +156,9 @@ export async function PUT(request, { params }) {
     // Merge new values with existing for completeness check
     const merged = {
       customerName:  customerName  !== undefined ? customerName  : existing.customerName,
-      customerPhone: customerPhone !== undefined ? customerPhone : existing.customerPhone,
+      customerPhone: customerPhone !== undefined
+        ? (googleSheetsLink ? normalizeOrderPhone(customerPhone) : customerPhone)
+        : existing.customerPhone,
       city:          city          !== undefined ? city          : existing.city,
       address:       address       !== undefined ? address       : existing.address,
       quantity:      finalQuantity,
@@ -167,12 +173,36 @@ export async function PUT(request, { params }) {
       !!merged.address?.trim() &&
       Number(merged.quantity) >= 1
     const shouldClearDraft = existing.isDraft && isNowComplete
+    let updatedCustomerId = existing.customerId
+    if (googleSheetsLink && customerPhone !== undefined) {
+      if (!merged.customerPhone) return errorResponse("رقم الهاتف غير صالح", 400)
+      const customer = await prisma.customer.upsert({
+        where: {
+          userId_phone: {
+            userId: user.id,
+            phone: merged.customerPhone,
+          },
+        },
+        update: {
+          name: merged.customerName,
+          lastSeen: new Date(),
+        },
+        create: {
+          userId: user.id,
+          name: merged.customerName,
+          phone: merged.customerPhone,
+        },
+        select: { id: true },
+      })
+      updatedCustomerId = customer.id
+    }
 
     const updated = await prisma.order.update({
       where: { id },
       data: {
         ...(customerName !== undefined && { customerName }),
-        ...(customerPhone !== undefined && { customerPhone }),
+        ...(customerPhone !== undefined && { customerPhone: merged.customerPhone }),
+        ...(updatedCustomerId !== existing.customerId && { customerId: updatedCustomerId }),
         ...(productName !== undefined && { productName }),
         ...(quantity !== undefined && { quantity: finalQuantity }),
         ...(totalAmount !== undefined && { totalAmount: finalTotalAmount }),
@@ -186,6 +216,13 @@ export async function PUT(request, { params }) {
 
     if (shouldClearDraft) {
       await applyOrderCountedSideEffects(updated)
+    } else if (updatedCustomerId !== existing.customerId) {
+      if (!existing.isDraft && isCountedStatus(existing.status)) {
+        await applyOrderCancellationSideEffects(existing)
+      }
+      if (!updated.isDraft && isCountedStatus(updated.status)) {
+        await applyOrderCountedSideEffects(updated)
+      }
     } else if (!existing.isDraft && isCountedStatus(existing.status)) {
       await applyOrderEditSideEffects(existing, updated)
     }

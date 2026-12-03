@@ -160,6 +160,7 @@ model GoogleSheetsIntegration {
   columnMapping                Json?
   confirmationTemplateName     String?
   confirmationTemplateLanguage String                  @default("fr")
+  confirmationTemplatePreview  String?                 @db.Text
   twilioContentSid             String?
   isEnabled                    Boolean                 @default(false)
   pollIntervalMinutes          Int                     @default(5)
@@ -183,6 +184,7 @@ model GoogleSheetsIntegration {
 
 model GoogleSheetsOrderLink {
   id                 String                     @id @default(cuid())
+  userId             String
   integrationId      String
   orderId            String                     @unique(map: "gsol_order_id_key")
   externalOrderId    String
@@ -196,6 +198,7 @@ model GoogleSheetsOrderLink {
   integration        GoogleSheetsIntegration    @relation(fields: [integrationId], references: [id], onDelete: Restrict)
   order              Order                      @relation(fields: [orderId], references: [id], onDelete: Restrict)
 
+  @@unique([userId, externalOrderId], map: "gsol_user_external_id_key")
   @@unique([integrationId, externalOrderId], map: "gsol_integration_external_id_key")
   @@index([integrationId, syncState], map: "gsol_integration_state_idx")
   @@map("google_sheets_order_links")

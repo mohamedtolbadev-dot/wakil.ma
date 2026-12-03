@@ -43,37 +43,6 @@ export async function sendAgentWhatsAppMessage(agent, {
     })
   }
 
-  export async function sendAgentWhatsAppTemplate(agent, {
-    to,
-    templateName,
-    language = "fr",
-    contentSid,
-    bodyParameters = [],
-  }) {
-    if (agent?.waProvider === "twilio") {
-      const contentVariables = Object.fromEntries(
-        bodyParameters.map((value, index) => [String(index + 1), String(value ?? "")])
-      )
-      return sendTwilioWhatsAppTemplateMessage({
-        accountSid: agent.twilioAccountSid,
-        authToken: agent.twilioAuthToken,
-        from: agent.twilioPhoneNumber,
-        to,
-        contentSid,
-        contentVariables,
-      })
-    }
-
-    return sendWhatsAppTemplateMessage({
-      phoneId: agent?.whatsappPhoneId,
-      token: agent?.whatsappToken,
-      to,
-      templateName,
-      language,
-      bodyParameters,
-    })
-  }
-
   return sendWhatsAppMessage({
     phoneId: agent?.whatsappPhoneId,
     token: agent?.whatsappToken,
@@ -82,5 +51,36 @@ export async function sendAgentWhatsAppMessage(agent, {
     type,
     document,
     ...options,
+  })
+}
+
+export async function sendAgentWhatsAppTemplate(agent, {
+  to,
+  templateName,
+  language = "fr",
+  contentSid,
+  bodyParameters = [],
+}) {
+  if (agent?.waProvider === "twilio") {
+    const contentVariables = Object.fromEntries(
+      bodyParameters.map((value, index) => [String(index + 1), String(value ?? "")])
+    )
+    return sendTwilioWhatsAppTemplateMessage({
+      accountSid: agent.twilioAccountSid,
+      authToken: agent.twilioAuthToken,
+      from: agent.twilioPhoneNumber,
+      to,
+      contentSid,
+      contentVariables,
+    })
+  }
+
+  return sendWhatsAppTemplateMessage({
+    phoneId: agent?.whatsappPhoneId,
+    token: agent?.whatsappToken,
+    to,
+    templateName,
+    language,
+    bodyParameters,
   })
 }

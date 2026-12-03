@@ -34,6 +34,8 @@ export async function GET(request) {
           columnMapping: true,
           confirmationTemplateName: true,
           confirmationTemplateLanguage: true,
+          confirmationTemplatePreview: true,
+          twilioContentSid: true,
           twilioContentSid: true,
           isEnabled: true,
           pollIntervalMinutes: true,
@@ -74,6 +76,7 @@ export async function POST(request) {
       columnMapping,
       confirmationTemplateName,
       confirmationTemplateLanguage = "fr",
+      confirmationTemplatePreview,
       twilioContentSid,
       pollIntervalMinutes = 5,
     } = body || {}
@@ -110,6 +113,8 @@ export async function POST(request) {
           (confirmationTemplateName && !/^[a-z0-9_]+$/.test(confirmationTemplateName)))) ||
       typeof confirmationTemplateLanguage !== "string" ||
       !/^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(confirmationTemplateLanguage) ||
+      (confirmationTemplatePreview !== undefined &&
+        (typeof confirmationTemplatePreview !== "string" || confirmationTemplatePreview.length > 2000)) ||
       (twilioContentSid !== undefined &&
         (typeof twilioContentSid !== "string" || (twilioContentSid && !/^HX[a-fA-F0-9]{32}$/.test(twilioContentSid))))
     ) {
@@ -117,6 +122,9 @@ export async function POST(request) {
     }
 
     if (Number.isInteger(columnMapping.whatsappOptIn)) {
+      if (typeof confirmationTemplatePreview !== "string" || !confirmationTemplatePreview.trim()) {
+        return errorResponse("أدخل نص معاينة مطابقاً لقالب WhatsApp المعتمد", 400)
+      }
       const agent = await prisma.agent.findUnique({
         where: { userId: user.id },
         select: { waProvider: true },
@@ -147,6 +155,7 @@ export async function POST(request) {
         columnMapping,
         confirmationTemplateName: confirmationTemplateName || null,
         confirmationTemplateLanguage,
+        confirmationTemplatePreview: confirmationTemplatePreview?.trim() || null,
         twilioContentSid: twilioContentSid || null,
         pollIntervalMinutes,
       },

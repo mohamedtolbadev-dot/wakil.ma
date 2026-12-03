@@ -52,9 +52,21 @@ export async function GET(request) {
 
     const tokenData = await exchangeGoogleAuthorizationCode({ code, codeVerifier })
     const googleEmail = await getGoogleAccountEmail(tokenData.access_token)
+    if (!googleEmail) return settingsRedirect(request, "oauth-error")
     const existingAccount = await prisma.googleSheetsAccount.findUnique({
       where: { userId: stateRecord.userId },
     })
+    if (existingAccount?.googleEmail && googleEmail && existingAccount.googleEmail !== googleEmail) {
+      await prisma.googleSheetsIntegration.updateMany({
+        where: { userId: stateRecord.userId },
+        data: {
+          isEnabled: false,
+          syncState: "IDLE",
+          nextSyncAt: null,
+          syncLockUntil: null,
+        },
+      })
+    }
 
     let refreshToken = tokenData.refresh_token
     if (!refreshToken && existingAccount?.googleEmail === googleEmail) {

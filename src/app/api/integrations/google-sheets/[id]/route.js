@@ -29,6 +29,7 @@ export async function PATCH(request, { params }) {
     const dataStartRow = body.dataStartRow ?? existing.dataStartRow
     const confirmationTemplateName = body.confirmationTemplateName ?? existing.confirmationTemplateName ?? ""
     const confirmationTemplateLanguage = body.confirmationTemplateLanguage ?? existing.confirmationTemplateLanguage
+    const confirmationTemplatePreview = body.confirmationTemplatePreview ?? existing.confirmationTemplatePreview ?? ""
     const twilioContentSid = body.twilioContentSid ?? existing.twilioContentSid ?? ""
     if (
       ![5, 15, 30, 60].includes(pollIntervalMinutes) ||
@@ -43,6 +44,7 @@ export async function PATCH(request, { params }) {
         (confirmationTemplateName && !/^[a-z0-9_]+$/.test(confirmationTemplateName))) ||
       (typeof confirmationTemplateLanguage !== "string" ||
         !/^[a-z]{2,3}(?:_[A-Z]{2})?$/.test(confirmationTemplateLanguage)) ||
+      (typeof confirmationTemplatePreview !== "string" || confirmationTemplatePreview.length > 2000) ||
       (typeof twilioContentSid !== "string" ||
         (twilioContentSid && !/^HX[a-fA-F0-9]{32}$/.test(twilioContentSid)))
     ) {
@@ -51,6 +53,9 @@ export async function PATCH(request, { params }) {
 
     const columnMapping = body.columnMapping ?? existing.columnMapping
     if (body.isEnabled === true && Number.isInteger(columnMapping?.whatsappOptIn)) {
+      if (!confirmationTemplatePreview.trim()) {
+        return errorResponse("أدخل نص معاينة مطابقاً لقالب WhatsApp المعتمد", 400)
+      }
       const agent = await prisma.agent.findUnique({
         where: { userId: user.id },
         select: { waProvider: true },
@@ -85,6 +90,7 @@ export async function PATCH(request, { params }) {
         ...(body.pollIntervalMinutes !== undefined && { pollIntervalMinutes }),
         ...(body.confirmationTemplateName !== undefined && { confirmationTemplateName }),
         ...(body.confirmationTemplateLanguage !== undefined && { confirmationTemplateLanguage }),
+        ...(body.confirmationTemplatePreview !== undefined && { confirmationTemplatePreview }),
         ...(body.twilioContentSid !== undefined && { twilioContentSid }),
         ...(body.isEnabled !== undefined && {
           isEnabled: body.isEnabled,

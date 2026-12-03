@@ -46,6 +46,7 @@ CREATE TABLE `google_sheets_integrations` (
   `columnMapping` JSON NULL,
   `confirmationTemplateName` VARCHAR(191) NULL,
   `confirmationTemplateLanguage` VARCHAR(191) NOT NULL DEFAULT 'fr',
+  `confirmationTemplatePreview` TEXT NULL,
   `twilioContentSid` VARCHAR(191) NULL,
   `isEnabled` BOOLEAN NOT NULL DEFAULT false,
   `pollIntervalMinutes` INTEGER NOT NULL DEFAULT 5,
@@ -65,6 +66,7 @@ CREATE TABLE `google_sheets_integrations` (
 
 CREATE TABLE `google_sheets_order_links` (
   `id` VARCHAR(191) NOT NULL,
+  `userId` VARCHAR(191) NOT NULL,
   `integrationId` VARCHAR(191) NOT NULL,
   `orderId` VARCHAR(191) NOT NULL,
   `externalOrderId` VARCHAR(191) NOT NULL,
@@ -76,6 +78,7 @@ CREATE TABLE `google_sheets_order_links` (
   `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   `updatedAt` DATETIME(3) NOT NULL,
   UNIQUE INDEX `gsol_order_id_key` (`orderId`),
+  UNIQUE INDEX `gsol_user_external_id_key` (`userId`, `externalOrderId`),
   UNIQUE INDEX `gsol_integration_external_id_key` (`integrationId`, `externalOrderId`),
   INDEX `gsol_integration_state_idx` (`integrationId`, `syncState`),
   PRIMARY KEY (`id`)

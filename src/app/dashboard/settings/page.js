@@ -31,14 +31,19 @@ async function googleSheetsRequest(endpoint, { method = "GET", body } = {}) {
   return result.data
 }
 
+let googlePickerScriptPromise = null
+
 function loadGooglePickerScript() {
-  return new Promise((resolve, reject) => {
-    if (window.gapi?.load) {
-      resolve()
+  if (window.gapi?.load) return Promise.resolve()
+  if (googlePickerScriptPromise) return googlePickerScriptPromise
+
+  googlePickerScriptPromise = new Promise((resolve, reject) => {
+    let script = document.querySelector('script[data-google-picker="true"]')
+    if (script?.dataset.loaded === "true") {
+      reject(new Error("Google Picker script loaded without initializing gapi"))
       return
     }
 
-    let script = document.querySelector('script[data-google-picker="true"]')
     if (!script) {
       script = document.createElement("script")
       script.src = "https://apis.google.com/js/api.js"
@@ -47,9 +52,18 @@ function loadGooglePickerScript() {
       document.head.appendChild(script)
     }
 
-    script.addEventListener("load", resolve, { once: true })
+    script.addEventListener("load", () => {
+      script.dataset.loaded = "true"
+      if (window.gapi?.load) resolve()
+      else reject(new Error("Google Picker script did not initialize gapi"))
+    }, { once: true })
     script.addEventListener("error", () => reject(new Error("تعذر تحميل Google Picker")), { once: true })
+  }).catch((error) => {
+    googlePickerScriptPromise = null
+    throw error
   })
+
+  return googlePickerScriptPromise
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -799,6 +813,7 @@ export default function SettingsPage() {
     pollIntervalMinutes: 5,
     confirmationTemplateName: "",
     confirmationTemplateLanguage: "fr",
+    confirmationTemplatePreview: "",
     twilioContentSid: "",
   })
   const [googleSheetsWorksheets, setGoogleSheetsWorksheets] = useState([])
@@ -1277,6 +1292,7 @@ export default function SettingsPage() {
           columnMapping,
           confirmationTemplateName: googleSheetsSelection.confirmationTemplateName.trim() || undefined,
           confirmationTemplateLanguage: googleSheetsSelection.confirmationTemplateLanguage,
+          confirmationTemplatePreview: googleSheetsSelection.confirmationTemplatePreview.trim() || undefined,
           twilioContentSid: googleSheetsSelection.twilioContentSid.trim() || undefined,
         },
       })
@@ -1844,6 +1860,22 @@ export default function SettingsPage() {
                         </>
                       )}
                     </div>
+                    <Field
+                      label={isRTL ? "نص القالب لعرضه في سجل المحادثة" : "Template text for the conversation history"}
+                      hint={isRTL
+                        ? "كتب النص المطابق للقالب واستعمل {name} و{product} و{quantity} و{amount} للمتغيرات."
+                        : "Enter the approved template text. Supported placeholders: {name}, {product}, {quantity}, {amount}."}
+                    >
+                      <textarea
+                        rows={3}
+                        value={googleSheetsSelection.confirmationTemplatePreview}
+                        onChange={(event) => setGoogleSheetsSelection((current) => ({
+                          ...current,
+                          confirmationTemplatePreview: event.target.value,
+                        }))}
+                        className={cn(inputCls, "resize-y")}
+                      />
+                    </Field>
                     <button
                       type="button"
                       onClick={handleSaveGoogleSheetsIntegration}
@@ -1870,6 +1902,8 @@ export default function SettingsPage() {
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {isRTL ? "تكرار المزامنة" : "Sync interval"}: {integration.pollIntervalMinutes} min
+                        {" · "}
+                        {isRTL ? "الحالة" : "Status"}: {integration.syncState}
                         {" · "}
                         {isRTL ? "آخر مزامنة" : "Last sync"}: {integration.lastSyncAt
                           ? new Date(integration.lastSyncAt).toLocaleString()

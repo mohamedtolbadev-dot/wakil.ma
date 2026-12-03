@@ -652,7 +652,12 @@ function OrderDetailModal({ order, onClose, onStatusChange, onDeleteRequest, sen
 
   useEffect(() => {
     let active = true
-    setOrderAudit((current) => ({ ...current, loading: true }))
+    setOrderAudit({
+      loading: true,
+      order: null,
+      conversation: null,
+      googleSheetsLink: null,
+    })
     ordersAPI.getById(order.id)
       .then((response) => {
         if (!active) return
@@ -1537,7 +1542,7 @@ function formatDeliverySummary(prefix, data, t, m) {
 
 /* ─── Main Page ─── */
 export default function OrdersPage() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const m = useM()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)

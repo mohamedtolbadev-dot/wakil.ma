@@ -255,6 +255,7 @@ async function importOrder({ userId, integration, rowNumber, sheetOrder }) {
     })
     const link = await tx.googleSheetsOrderLink.create({
       data: {
+        userId,
         integrationId: integration.id,
         orderId: order.id,
         externalOrderId: sheetOrder.externalOrderId,
@@ -268,6 +269,23 @@ async function importOrder({ userId, integration, rowNumber, sheetOrder }) {
   })
 }
 
+function renderConfirmationPreview(template, order) {
+  const values = {
+    name: order.customerName,
+    customername: order.customerName,
+    product: order.productName,
+    productname: order.productName,
+    quantity: order.quantity,
+    amount: order.totalAmount,
+    price: order.totalAmount,
+  }
+  return String(template || "").replace(
+    /\{\{\s*(name|customerName|product|productName|quantity|amount|price)\s*\}\}|\{\s*(name|customerName|product|productName|quantity|amount|price)\s*\}/gi,
+    (match, doubleBraceKey, singleBraceKey) =>
+      String(values[String(doubleBraceKey || singleBraceKey).toLowerCase()] ?? "")
+  )
+}
+
 async function sendInitialConfirmation({ userId, integration, order, optedIn }) {
   if (!optedIn ||
       order.confirmationStatus !== "NOT_STARTED" ||
@@ -277,16 +295,33 @@ async function sendInitialConfirmation({ userId, integration, order, optedIn }) 
   }
 
   const storedAgent = await prisma.agent.findUnique({ where: { userId } })
-  if (!storedAgent) return
+  if (!storedAgent) {
+    await prisma.googleSheetsOrderLink.updateMany({
+      where: { orderId: order.id },
+      data: { syncState: "ERROR", lastError: "WhatsApp agent configuration was not found" },
+    })
+    return
+  }
   const agent = decryptAgentSecrets(storedAgent)
   const isTwilio = agent.waProvider === "twilio"
   const hasTemplate = isTwilio
-    ? Boolean(integration.twilioContentSid)
-    : Boolean(integration.confirmationTemplateName)
+    ? Boolean(integration.twilioContentSid && integration.confirmationTemplatePreview)
+    : Boolean(integration.confirmationTemplateName && integration.confirmationTemplatePreview)
   const hasCredentials = isTwilio
     ? Boolean(agent.twilioAccountSid && agent.twilioAuthToken && agent.twilioPhoneNumber)
     : Boolean(agent.whatsappPhoneId && agent.whatsappToken)
-  if (!hasTemplate || !hasCredentials) return
+  if (!hasTemplate || !hasCredentials) {
+    await prisma.googleSheetsOrderLink.updateMany({
+      where: { orderId: order.id },
+      data: {
+        syncState: "ERROR",
+        lastError: hasTemplate
+          ? "WhatsApp provider credentials are not configured"
+          : "WhatsApp confirmation template is not configured",
+      },
+    })
+    return
+  }
 
   let conversation = order.conversationId
     ? await prisma.conversation.findFirst({
@@ -336,6 +371,13 @@ async function sendInitialConfirmation({ userId, integration, order, optedIn }) 
   })
   if (!result.success) {
     console.error(`[GoogleSheets] Initial WhatsApp template failed for order ${order.id}:`, result.error)
+    await prisma.googleSheetsOrderLink.updateMany({
+      where: { orderId: order.id },
+      data: {
+        syncState: "ERROR",
+        lastError: "Initial WhatsApp confirmation template failed",
+      },
+    })
     return
   }
 
@@ -352,7 +394,7 @@ async function sendInitialConfirmation({ userId, integration, order, optedIn }) 
     data: {
       conversationId: conversation.id,
       role: "AGENT",
-      content: `[Google Sheets order confirmation template sent: ${isTwilio ? integration.twilioContentSid : integration.confirmationTemplateName}] ${order.customerName} - ${order.productName} x ${order.quantity} - ${order.totalAmount}`,
+      content: renderConfirmationPreview(integration.confirmationTemplatePreview, order),
     },
   })
   await prisma.conversation.update({
@@ -444,22 +486,28 @@ async function syncExistingOrder({
     }
   }
 
+  const hasChanges = Object.keys(updateData).length > 0 ||
+    cellsToWrite.length > 0 ||
+    rowNumber !== link.sheetRowNumber ||
+    link.syncState !== "SYNCED"
   await writeCells({ userId, account, integration, cellsToWrite })
-  await prisma.googleSheetsOrderLink.update({
-    where: { id: link.id },
-    data: {
-      ...(externalOrderId !== undefined && { externalOrderId }),
-      sheetRowNumber: rowNumber,
-      lastSyncedSnapshot: snapshotForOrder(
-        updatedOrder,
-        integration.columnMapping,
-        externalOrderId ?? link.externalOrderId
-      ),
-      syncState: "SYNCED",
-      lastSyncedAt: new Date(),
-      lastError: null,
-    },
-  })
+  if (hasChanges) {
+    await prisma.googleSheetsOrderLink.update({
+      where: { id: link.id },
+      data: {
+        ...(externalOrderId !== undefined && { externalOrderId }),
+        sheetRowNumber: rowNumber,
+        lastSyncedSnapshot: snapshotForOrder(
+          updatedOrder,
+          integration.columnMapping,
+          externalOrderId ?? link.externalOrderId
+        ),
+        syncState: "SYNCED",
+        lastSyncedAt: new Date(),
+        lastError: null,
+      },
+    })
+  }
   await sendInitialConfirmation({
     userId,
     integration,
@@ -529,6 +577,20 @@ async function syncIntegration(integration) {
         path: `/sheets/v4/spreadsheets/${encodeURIComponent(integration.spreadsheetId)}/values/${encodeURIComponent(range)}?majorDimension=ROWS&valueRenderOption=UNFORMATTED_VALUE`,
       })
       const rows = result.values || []
+      const externalOrderIds = [...new Set(rows
+        .map((row) => cleanText(row[mapping.externalOrderId]))
+        .filter(Boolean))]
+      const existingLinks = externalOrderIds.length > 0
+        ? await prisma.googleSheetsOrderLink.findMany({
+            where: {
+              integrationId: integration.id,
+              externalOrderId: { in: externalOrderIds },
+            },
+            include: { order: true },
+          })
+        : []
+      const linksByExternalId = new Map(existingLinks.map((link) => [link.externalOrderId, link]))
+      const seenExternalOrderIds = new Set()
       for (let index = 0; index < rows.length; index += 1) {
         const rowNumber = start + index
         let sheetOrder
@@ -543,16 +605,36 @@ async function syncIntegration(integration) {
         }
 
         try {
-          const link = await prisma.googleSheetsOrderLink.findUnique({
-            where: {
-              integrationId_externalOrderId: {
-                integrationId: integration.id,
-                externalOrderId: sheetOrder.externalOrderId,
-              },
-            },
-            include: { order: true },
-          })
+          if (seenExternalOrderIds.has(sheetOrder.externalOrderId)) {
+            const duplicateLink = linksByExternalId.get(sheetOrder.externalOrderId)
+            if (duplicateLink) {
+              await prisma.googleSheetsOrderLink.update({
+                where: { id: duplicateLink.id },
+                data: {
+                  syncState: "CONFLICT",
+                  lastError: "Duplicate Unique Order ID appears more than once in the worksheet",
+                },
+              })
+            }
+            rowsConflicted += 1
+            continue
+          }
+          seenExternalOrderIds.add(sheetOrder.externalOrderId)
+          const link = linksByExternalId.get(sheetOrder.externalOrderId)
           if (!link) {
+            const merchantLink = await prisma.googleSheetsOrderLink.findUnique({
+              where: {
+                userId_externalOrderId: {
+                  userId: integration.userId,
+                  externalOrderId: sheetOrder.externalOrderId,
+                },
+              },
+              select: { id: true },
+            })
+            if (merchantLink) {
+              rowsConflicted += 1
+              continue
+            }
             const rowLink = await prisma.googleSheetsOrderLink.findFirst({
               where: { integrationId: integration.id, sheetRowNumber: rowNumber },
               select: { id: true },
@@ -599,7 +681,21 @@ async function syncIntegration(integration) {
           if (result.conflict) rowsConflicted += 1
           if (result.updated) rowsUpdated += 1
         } catch (error) {
-          if (error?.code === "P2002") continue
+          if (error?.code === "P2002") {
+            const duplicateLink = await prisma.googleSheetsOrderLink.findUnique({
+              where: {
+                userId_externalOrderId: {
+                  userId: integration.userId,
+                  externalOrderId: sheetOrder.externalOrderId,
+                },
+              },
+              select: { id: true },
+            })
+            if (duplicateLink) {
+              rowsConflicted += 1
+              continue
+            }
+          }
           rowsFailed += 1
           const existingLink = await prisma.googleSheetsOrderLink.findUnique({
             where: {
