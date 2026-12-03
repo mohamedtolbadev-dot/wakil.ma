@@ -4,7 +4,7 @@ import { decryptSecret, encryptSecretRequired } from "@/lib/secretCrypto"
 
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 const GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo"
-const GOOGLE_API_BASE_URL = "https://www.googleapis.com"
+const GOOGLE_API_BASE_URL = "https://sheets.googleapis.com"
 
 export const GOOGLE_SHEETS_SCOPES = [
   "openid",
@@ -191,7 +191,7 @@ export async function getGoogleSpreadsheet(userId, account, spreadsheetId) {
   return googleApiRequest({
     userId,
     account,
-    path: `/sheets/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=${fields}`,
+    path: `/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}?fields=${fields}`,
   })
 }
 
@@ -216,7 +216,7 @@ export async function getGoogleWorksheetHeaders({
   const values = await googleApiRequest({
     userId,
     account,
-    path: `/sheets/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE`,
+    path: `/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE`,
   })
   const headers = Array.isArray(values.values?.[0])
     ? values.values[0].map((value) => String(value ?? "").trim())
