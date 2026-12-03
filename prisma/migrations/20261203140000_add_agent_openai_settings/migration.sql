@@ -1,0 +1,3 @@
+ALTER TABLE `agents`
+  ADD COLUMN `openaiApiKey` TEXT NULL,
+  ADD COLUMN `openaiModel` VARCHAR(191) NOT NULL DEFAULT 'gpt-4o';

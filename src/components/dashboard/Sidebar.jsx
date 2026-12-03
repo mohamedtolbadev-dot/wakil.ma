@@ -12,7 +12,7 @@ import { useLanguage } from "@/contexts/LanguageContext"
 import {
   MessageCircle, BarChart3, ShoppingBag,
   Users, Settings, LayoutDashboard, ClipboardList,
-  FileText, ShieldCheck, UserCog, Megaphone,
+  FileText, ShieldCheck, UserCog,
 } from "lucide-react"
 
 const navItems = [
@@ -21,7 +21,6 @@ const navItems = [
   { key: "nav.orders",        href: "/dashboard/orders",         icon: ClipboardList   },
   { key: "nav.analytics",     href: "/dashboard/analytics",      icon: BarChart3       },
   { key: "nav.products",      href: "/dashboard/products",       icon: ShoppingBag     },
-  { key: "nav.campaigns",     href: "/dashboard/campaigns",      icon: Megaphone       },
   { key: "nav.customers",     href: "/dashboard/customers",      icon: Users           },
   { key: "nav.invoices",      href: "/dashboard/invoices",       icon: FileText        },
   // { key: "nav.billing",    href: "/dashboard/billing",        icon: TrendingUp      },  // hidden for now

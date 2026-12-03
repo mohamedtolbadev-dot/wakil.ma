@@ -350,6 +350,28 @@ function StatusBadge({ status }) {
   )
 }
 
+function ConfirmationBadge({ status }) {
+  const { language } = useLanguage()
+  if (!status || status === "NOT_REQUIRED") return null
+  const labels = {
+    NOT_STARTED: language === "ar" ? "جديد" : "Not started",
+    WAITING: language === "ar" ? "في الانتظار" : "Waiting",
+    CONFIRMED: language === "ar" ? "تأكيد الزبون" : "Customer confirmed",
+    CANCELLED: language === "ar" ? "ملغى" : "Cancelled",
+    NO_RESPONSE: language === "ar" ? "بلا جواب" : "No response",
+  }
+  const color = status === "CONFIRMED"
+    ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-700"
+    : status === "CANCELLED" || status === "NO_RESPONSE"
+      ? "border-red-500/30 bg-red-500/5 text-red-700"
+      : "border-amber-500/30 bg-amber-500/5 text-amber-700"
+  return (
+    <span className={cn("inline-flex items-center rounded-md border px-2 py-1 text-[10px] font-semibold whitespace-nowrap", color)}>
+      {labels[status] || status}
+    </span>
+  )
+}
+
 function DeliveryBadge({ order }) {
   const label = order?.deliveryReference || order?.deliveryStatus || ""
   if (!label) return null
@@ -619,8 +641,34 @@ function OrderDetailModal({ order, onClose, onStatusChange, onDeleteRequest, sen
   const [savingTracking, setSavingTracking] = useState(false)
   const [savingEdits, setSavingEdits] = useState(false)
   const [saveError, setSaveError] = useState(null)
+  const [orderAudit, setOrderAudit] = useState({
+    loading: true,
+    order: null,
+    conversation: null,
+    googleSheetsLink: null,
+  })
 
   useEscape(true, onClose)
+
+  useEffect(() => {
+    let active = true
+    setOrderAudit((current) => ({ ...current, loading: true }))
+    ordersAPI.getById(order.id)
+      .then((response) => {
+        if (!active) return
+        setOrderAudit({
+          loading: false,
+          order: response.data,
+          conversation: response.data?.conversation || null,
+          googleSheetsLink: response.data?.googleSheetsLink || null,
+        })
+      })
+      .catch((error) => {
+        console.error("Load order conversation details failed:", error)
+        if (active) setOrderAudit((current) => ({ ...current, loading: false }))
+      })
+    return () => { active = false }
+  }, [order.id])
 
   useEffect(() => {
     setForm(buildForm(order))
@@ -902,6 +950,85 @@ function OrderDetailModal({ order, onClose, onStatusChange, onDeleteRequest, sen
                 )}
               </div>
             </div>
+
+            <div className="lg:col-span-2 rounded-xl border border-border p-3">
+              <p className="text-xs font-semibold text-foreground">
+                {isRtl ? "حالة التأكيد" : "Confirmation status"}:{" "}
+                <span className="text-brand-600">
+                  {orderAudit.order?.confirmationStatus || order.confirmationStatus || "NOT_REQUIRED"}
+                </span>
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {isRtl ? "أول رسالة تأكيد" : "First confirmation sent"}:{" "}
+                {orderAudit.order?.confirmationSentAt
+                  ? new Date(orderAudit.order.confirmationSentAt).toLocaleString(locale)
+                  : "—"}
+                {" · "}
+                {isRtl ? "آخر تواصل" : "Last contact"}:{" "}
+                {orderAudit.order?.lastCustomerContactAt
+                  ? new Date(orderAudit.order.lastCustomerContactAt).toLocaleString(locale)
+                  : "—"}
+              </p>
+            </div>
+
+            {orderAudit.googleSheetsLink && (
+              <div className="lg:col-span-2 rounded-xl border border-border bg-secondary/30 p-3">
+                <p className="text-xs font-semibold text-foreground">
+                  Google Sheets · {orderAudit.googleSheetsLink.integration?.name}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  ID: {orderAudit.googleSheetsLink.externalOrderId}
+                  {" · "}
+                  {isRtl ? "السطر" : "Row"}: {orderAudit.googleSheetsLink.sheetRowNumber || "—"}
+                  {" · "}
+                  {isRtl ? "المزامنة" : "Sync"}: {orderAudit.googleSheetsLink.syncState}
+                  {" · "}
+                  {orderAudit.googleSheetsLink.lastSyncedAt
+                    ? new Date(orderAudit.googleSheetsLink.lastSyncedAt).toLocaleString(locale)
+                    : (isRtl ? "لم تتم بعد" : "Not synced yet")}
+                </p>
+                {orderAudit.googleSheetsLink.lastError && (
+                  <p className="mt-1 text-xs text-red-600">{orderAudit.googleSheetsLink.lastError}</p>
+                )}
+              </div>
+            )}
+
+            <div className="lg:col-span-2 rounded-xl border border-border p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-foreground">
+                  {isRtl ? "محادثة WhatsApp" : "WhatsApp conversation"}
+                </p>
+                {orderAudit.loading && <Loader2 size={13} className="animate-spin text-muted-foreground" />}
+              </div>
+              {!orderAudit.loading && !orderAudit.conversation?.messages?.length ? (
+                <p className="text-xs text-muted-foreground">
+                  {isRtl ? "ما كايناش رسائل مرتبطة بهاد الطلبية." : "No messages are linked to this order."}
+                </p>
+              ) : (
+                <div className="flex max-h-72 flex-col gap-2 overflow-y-auto">
+                  {(orderAudit.conversation?.messages || []).map((message) => (
+                    <div
+                      key={message.id}
+                      className={cn(
+                        "max-w-[90%] rounded-xl px-3 py-2 text-xs",
+                        message.role === "USER"
+                          ? "self-start bg-secondary text-foreground"
+                          : "self-end bg-brand-600/10 text-foreground"
+                      )}
+                    >
+                      <p className="mb-1 text-[10px] font-semibold text-muted-foreground">
+                        {message.role === "USER"
+                          ? (isRtl ? "الزبون" : "Customer")
+                          : (isRtl ? "Wakil AI" : "Wakil AI")}
+                        {" · "}
+                        {new Date(message.createdAt).toLocaleString(locale)}
+                      </p>
+                      <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -997,6 +1124,7 @@ function OrderCard({ order, onStatusChange, onDeleteRequest, sendMessage, onOpen
               </span>
             )}
             <ConfidenceBadge confidence={confidence} />
+            <ConfirmationBadge status={order.confirmationStatus} />
             <StatusBadge status={order.status} />
           </div>
         </div>
@@ -1158,6 +1286,7 @@ function OrdersTable({
                 </td>
                 <td className="px-2" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center gap-2">
+                    <ConfirmationBadge status={order.confirmationStatus} />
                     <StatusBadge status={order.status} />
                     <StatusDropdown
                       orderId={order.id}
@@ -1414,6 +1543,7 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [filterStatus, setFilterStatus] = useState("")
+  const [filterConfirmationStatus, setFilterConfirmationStatus] = useState("")
   const [draftFilter, setDraftFilter] = useState("") // "" | "true" | "false"
   const [showAdd, setShowAdd] = useState(false)
   const [detailOrder, setDetailOrder] = useState(null)
@@ -1433,6 +1563,7 @@ export default function OrdersPage() {
     try {
       const params = {}
       if (filterStatus) params.status = filterStatus
+      if (filterConfirmationStatus) params.confirmationStatus = filterConfirmationStatus
       if (draftFilter) params.draft = draftFilter
       if (search.trim()) params.search = search.trim()
       const res = await ordersAPI.getAll(params)
@@ -1448,7 +1579,7 @@ export default function OrdersPage() {
     } finally {
       if (!silent) setLoading(false)
     }
-  }, [filterStatus, draftFilter, search])
+  }, [filterStatus, filterConfirmationStatus, draftFilter, search])
 
   useEffect(() => {
     const timer = setTimeout(() => fetchOrders(), 300)
@@ -1729,6 +1860,30 @@ export default function OrdersPage() {
           <CheckCircle2 size={13} />
           {t("orders.filter_complete") || m.filterComplete}
         </button>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <label htmlFor="confirmation-status-filter" className="text-xs font-medium text-muted-foreground">
+          {language === "ar" ? "حالة التأكيد" : "Confirmation status"}
+        </label>
+        <select
+          id="confirmation-status-filter"
+          value={filterConfirmationStatus}
+          onChange={(event) => setFilterConfirmationStatus(event.target.value)}
+          className="max-w-full rounded-xl border border-border bg-card px-3 py-2 text-xs text-foreground"
+        >
+          <option value="">{language === "ar" ? "جميع الحالات" : "All confirmation statuses"}</option>
+          {[
+            ["NOT_STARTED", language === "ar" ? "جديد" : "Not started"],
+            ["WAITING", language === "ar" ? "في انتظار الزبون" : "Waiting for customer"],
+            ["CONFIRMED", language === "ar" ? "مؤكد" : "Confirmed"],
+            ["CANCELLED", language === "ar" ? "ملغى" : "Cancelled"],
+            ["NO_RESPONSE", language === "ar" ? "بلا جواب" : "No response"],
+            ["NOT_REQUIRED", language === "ar" ? "غير مطلوب" : "Not required"],
+          ].map(([value, label]) => (
+            <option key={value} value={value}>{label}</option>
+          ))}
+        </select>
       </div>
 
       {/* ── Search + WhatsApp toggle ── */}

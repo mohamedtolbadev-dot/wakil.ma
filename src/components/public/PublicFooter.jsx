@@ -33,14 +33,14 @@ export function PublicFooter() {
   const copy =
     language === "ar"
       ? {
-          description: "وكيل مبيعات ذكي على واتساب للمتاجر المغربية: محادثات، طلبات، زبائن، حملات وتتبع في منصة واحدة.",
+          description: "وكيل مبيعات ذكي على واتساب للمتاجر المغربية: محادثات، طلبات، زبائن وتتبع في منصة واحدة.",
           platform: "المنصة",
           support: "الدعم",
           deleteData: "حذف البيانات",
           status: "النظام يعمل",
         }
       : {
-          description: "Agent de vente intelligent sur WhatsApp pour les boutiques marocaines: conversations, commandes, clients, campagnes et suivi dans une seule plateforme.",
+          description: "Agent de vente intelligent sur WhatsApp pour les boutiques marocaines: conversations, commandes, clients et suivi dans une seule plateforme.",
           platform: "Plateforme",
           support: "Support",
           deleteData: "Suppression des donnees",

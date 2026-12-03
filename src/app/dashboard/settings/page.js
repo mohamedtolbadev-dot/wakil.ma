@@ -1,17 +1,56 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { useAgentStore } from "@/store/agentStore"
 import { productsAPI } from "@/lib/api"
 import { getToken } from "@/lib/helpers"
 import { cn } from "@/lib/utils"
 import { getPublicAppUrl, getWhatsAppWebhookUrl, getTwilioWebhookUrl } from "@/lib/publicAppUrl"
-import { Loader2, Package, Clock, Store, Eye, EyeOff, Sparkles, Zap, Heart, Crown, Flame, Maximize2, XCircle, Truck } from "lucide-react"
+import { DEFAULT_OPENAI_MODEL, OPENAI_MODELS } from "@/lib/openaiModels"
+import { Loader2, Package, Clock, Store, Eye, EyeOff, Sparkles, Zap, Heart, Crown, Flame, Maximize2, XCircle, Truck, FileSpreadsheet, RefreshCw, Link2 } from "lucide-react"
 import {
   Bot, Save, Plus, Trash2, MessageCircle,
   Settings, Shield, Bell, Phone, CalendarCheck,
 } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
+
+async function googleSheetsRequest(endpoint, { method = "GET", body } = {}) {
+  const response = await fetch(endpoint, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${getToken()}`,
+    },
+    credentials: "same-origin",
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  })
+  const result = await response.json()
+  if (!response.ok || !result.success) {
+    throw new Error(result.error || "Google Sheets request failed")
+  }
+  return result.data
+}
+
+function loadGooglePickerScript() {
+  return new Promise((resolve, reject) => {
+    if (window.gapi?.load) {
+      resolve()
+      return
+    }
+
+    let script = document.querySelector('script[data-google-picker="true"]')
+    if (!script) {
+      script = document.createElement("script")
+      script.src = "https://apis.google.com/js/api.js"
+      script.async = true
+      script.dataset.googlePicker = "true"
+      document.head.appendChild(script)
+    }
+
+    script.addEventListener("load", resolve, { once: true })
+    script.addEventListener("error", () => reject(new Error("تعذر تحميل Google Picker")), { once: true })
+  })
+}
 
 // ═══════════════════════════════════════════════════════════════
 // ANIMATED REUSABLE COMPONENTS
@@ -735,6 +774,36 @@ export default function SettingsPage() {
   const [showTwilioToken, setShowTwilioToken] = useState(false)
   const [testingWA, setTestingWA] = useState(false)
   const [savingWA, setSavingWA] = useState(false)
+  const [openaiSettings, setOpenaiSettings] = useState({
+    apiKey: "",
+    model: DEFAULT_OPENAI_MODEL,
+    hasApiKey: false,
+  })
+  const [savingOpenAI, setSavingOpenAI] = useState(false)
+  const [testingOpenAI, setTestingOpenAI] = useState(false)
+  const [loadingOpenAI, setLoadingOpenAI] = useState(true)
+  const [showOpenAIKey, setShowOpenAIKey] = useState(false)
+  const [googleSheetsSettings, setGoogleSheetsSettings] = useState({
+    account: { connected: false },
+    integrations: [],
+  })
+  const [loadingGoogleSheets, setLoadingGoogleSheets] = useState(true)
+  const [googleSheetsBusy, setGoogleSheetsBusy] = useState(false)
+  const [googleSheetsSelection, setGoogleSheetsSelection] = useState({
+    spreadsheetId: "",
+    spreadsheetTitle: "",
+    worksheetId: "",
+    worksheetTitle: "",
+    headerRow: 1,
+    dataStartRow: 2,
+    pollIntervalMinutes: 5,
+    confirmationTemplateName: "",
+    confirmationTemplateLanguage: "fr",
+    twilioContentSid: "",
+  })
+  const [googleSheetsWorksheets, setGoogleSheetsWorksheets] = useState([])
+  const [googleSheetsHeaders, setGoogleSheetsHeaders] = useState([])
+  const [googleSheetsMapping, setGoogleSheetsMapping] = useState({})
   const [products, setProducts] = useState([])
   const [productsLoaded, setProductsLoaded] = useState(false)
 
@@ -766,10 +835,10 @@ export default function SettingsPage() {
     }
   }, [agent?.objectionReplies])
 
-  function showToast(message, type = "success") {
+  const showToast = useCallback((message, type = "success") => {
     setToast({ message, type })
     setTimeout(() => setToast(null), 3500)
-  }
+  }, [])
 
   function getWhatsAppTestErrorMessage(data) {
     const code = data?.code
@@ -784,7 +853,72 @@ export default function SettingsPage() {
     return fallback
   }
 
-  useEffect(() => { fetchAgent(); fetchProducts(); fetchUser() }, [fetchAgent])
+  const fetchOpenAISettings = useCallback(async () => {
+    try {
+      const response = await fetch('/api/agent/openai', {
+        headers: { 'Authorization': `Bearer ${getToken()}` },
+        credentials: 'same-origin',
+      })
+      const data = await response.json()
+      if (!response.ok || !data.success) throw new Error(data.error || "Failed to fetch OpenAI settings")
+      setOpenaiSettings((current) => ({
+        ...current,
+        model: data.data.model || DEFAULT_OPENAI_MODEL,
+        hasApiKey: Boolean(data.data.hasApiKey),
+      }))
+    } catch (error) {
+      console.error("Fetch OpenAI settings failed:", error?.message || error)
+      showToast(isRTL ? "تعذر تحميل إعدادات OpenAI" : "Impossible de charger les paramètres OpenAI", "error")
+    } finally {
+      setLoadingOpenAI(false)
+    }
+  }, [isRTL, showToast])
+
+  const fetchGoogleSheetsSettings = useCallback(async () => {
+    try {
+      const data = await googleSheetsRequest("/api/integrations/google-sheets")
+      setGoogleSheetsSettings({
+        account: data.account || { connected: false },
+        integrations: Array.isArray(data.integrations) ? data.integrations : [],
+      })
+    } catch (error) {
+      console.error("Fetch Google Sheets settings failed:", error?.message || error)
+      showToast(error?.message || "تعذر تحميل إعدادات Google Sheets", "error")
+    } finally {
+      setLoadingGoogleSheets(false)
+    }
+  }, [showToast])
+
+  useEffect(() => {
+    fetchAgent()
+    fetchProducts()
+    fetchUser()
+    fetchOpenAISettings()
+    fetchGoogleSheetsSettings()
+  }, [fetchAgent, fetchOpenAISettings, fetchGoogleSheetsSettings])
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("tab") === "google-sheets") setActiveTab("sheets")
+
+    const result = params.get("googleSheets")
+    if (!result) return
+    const messages = {
+      connected: isRTL ? "تم ربط Google بنجاح" : "Google account connected",
+      "refresh-token-missing": isRTL
+        ? "Google ما رجعش Refresh Token؛ حيد صلاحية التطبيق من حساب Google وعاود الربط"
+        : "Google did not return a refresh token. Revoke the app access and reconnect.",
+      "security-config-error": isRTL
+        ? "إعداد التشفير ناقص؛ ما تخزن حتى Token"
+        : "Secret encryption is not configured; no token was stored.",
+      "state-expired": isRTL ? "انتهت صلاحية طلب الربط، عاود المحاولة" : "The connection request expired. Please retry.",
+      "oauth-error": isRTL ? "تعذر ربط Google Sheets" : "Could not connect Google Sheets.",
+    }
+    showToast(messages[result] || messages["oauth-error"], result === "connected" ? "success" : "error")
+    fetchGoogleSheetsSettings()
+    params.delete("googleSheets")
+    window.history.replaceState({}, "", `${window.location.pathname}${params.toString() ? `?${params}` : ""}`)
+  }, [fetchGoogleSheetsSettings, isRTL, showToast])
 
   async function fetchUser() {
     try {
@@ -954,6 +1088,253 @@ export default function SettingsPage() {
     }
   }
 
+  async function handleTestOpenAIConnection() {
+    setTestingOpenAI(true)
+    try {
+      const response = await fetch('/api/agent/openai', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${getToken()}`,
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          apiKey: openaiSettings.apiKey.trim(),
+          model: openaiSettings.model,
+        }),
+      })
+      const data = await response.json()
+      if (!response.ok || !data.success) throw new Error(data.error || "OpenAI connection test failed")
+      showToast(isRTL ? "الاتصال بـ OpenAI ناجح" : "Connexion OpenAI réussie")
+    } catch (error) {
+      showToast(error?.message || (isRTL ? "فشل اختبار الاتصال بـ OpenAI" : "Échec du test OpenAI"), "error")
+    } finally {
+      setTestingOpenAI(false)
+    }
+  }
+
+  async function handleSaveOpenAISettings() {
+    if (!openaiSettings.hasApiKey && !openaiSettings.apiKey.trim()) {
+      showToast(isRTL ? "أدخل OpenAI API Key أولاً" : "Saisissez d'abord une clé API OpenAI", "error")
+      return
+    }
+
+    setSavingOpenAI(true)
+    try {
+      const response = await fetch('/api/agent/openai', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${getToken()}`,
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          apiKey: openaiSettings.apiKey.trim(),
+          model: openaiSettings.model,
+        }),
+      })
+      const data = await response.json()
+      if (!response.ok || !data.success) throw new Error(data.error || "OpenAI settings could not be saved")
+      setOpenaiSettings((current) => ({
+        ...current,
+        apiKey: "",
+        hasApiKey: Boolean(data.data.hasApiKey),
+      }))
+      showToast(isRTL ? "تحفظات إعدادات OpenAI" : "Paramètres OpenAI enregistrés")
+    } catch (error) {
+      showToast(error?.message || (isRTL ? "فشل حفظ إعدادات OpenAI" : "Échec de l'enregistrement OpenAI"), "error")
+    } finally {
+      setSavingOpenAI(false)
+    }
+  }
+
+  async function handleConnectGoogleSheets() {
+    setGoogleSheetsBusy(true)
+    try {
+      const data = await googleSheetsRequest("/api/integrations/google-sheets/oauth/start", { method: "POST" })
+      window.location.assign(data.authorizationUrl)
+    } catch (error) {
+      showToast(error?.message || "تعذر بدء ربط Google Sheets", "error")
+      setGoogleSheetsBusy(false)
+    }
+  }
+
+  async function handleSpreadsheetPicked(document) {
+    setGoogleSheetsSelection((current) => ({
+      ...current,
+      spreadsheetId: document.id,
+      spreadsheetTitle: document.name || "",
+      worksheetId: "",
+      worksheetTitle: "",
+    }))
+    setGoogleSheetsWorksheets([])
+    setGoogleSheetsHeaders([])
+    setGoogleSheetsMapping({})
+
+    try {
+      const query = new URLSearchParams({ spreadsheetId: document.id })
+      const data = await googleSheetsRequest(`/api/integrations/google-sheets/worksheets?${query}`)
+      setGoogleSheetsWorksheets(data.worksheets || [])
+      if (data.worksheets?.length) {
+        const first = data.worksheets[0]
+        setGoogleSheetsSelection((current) => ({
+          ...current,
+          spreadsheetTitle: data.title || document.name || "",
+          worksheetId: String(first.id),
+          worksheetTitle: first.title,
+        }))
+      }
+    } catch (error) {
+      showToast(error?.message || "تعذر تحميل أوراق العمل", "error")
+    } finally {
+      setGoogleSheetsBusy(false)
+    }
+  }
+
+  async function handleChooseGoogleSpreadsheet() {
+    setGoogleSheetsBusy(true)
+    try {
+      const pickerConfig = await googleSheetsRequest("/api/integrations/google-sheets/picker-token")
+      await loadGooglePickerScript()
+      await new Promise((resolve) => window.gapi.load("picker", { callback: resolve }))
+
+      const view = new window.google.picker.DocsView(window.google.picker.ViewId.SPREADSHEETS)
+        .setMimeTypes("application/vnd.google-apps.spreadsheet")
+        .setIncludeFolders(false)
+        .setSelectFolderEnabled(false)
+      const picker = new window.google.picker.PickerBuilder()
+        .addView(view)
+        .setDeveloperKey(pickerConfig.apiKey)
+        .setOAuthToken(pickerConfig.accessToken)
+        .setOrigin(window.location.origin)
+        .setTitle(isRTL ? "اختار ملف Google Sheets" : "Choose a Google Spreadsheet")
+        .setCallback((data) => {
+          if (data.action === window.google.picker.Action.PICKED && data.docs?.[0]) {
+            handleSpreadsheetPicked(data.docs[0])
+          } else if (data.action === window.google.picker.Action.CANCEL) {
+            setGoogleSheetsBusy(false)
+          }
+        })
+        .build()
+      picker.setVisible(true)
+    } catch (error) {
+      setGoogleSheetsBusy(false)
+      showToast(error?.message || "تعذر فتح Google Picker", "error")
+    }
+  }
+
+  async function handleTestGoogleSheets() {
+    if (!googleSheetsSelection.spreadsheetId || googleSheetsSelection.worksheetId === "") {
+      showToast(isRTL ? "اختار Spreadsheet وWorksheet أولاً" : "Choose a spreadsheet and worksheet first", "error")
+      return
+    }
+
+    setGoogleSheetsBusy(true)
+    try {
+      const data = await googleSheetsRequest("/api/integrations/google-sheets/test", {
+        method: "POST",
+        body: {
+          spreadsheetId: googleSheetsSelection.spreadsheetId,
+          worksheetId: Number(googleSheetsSelection.worksheetId),
+          headerRow: Number(googleSheetsSelection.headerRow),
+        },
+      })
+      setGoogleSheetsHeaders(data.headers || [])
+      setGoogleSheetsSelection((current) => ({
+        ...current,
+        spreadsheetTitle: data.spreadsheetTitle || current.spreadsheetTitle,
+        worksheetTitle: data.worksheetTitle || current.worksheetTitle,
+      }))
+      showToast(
+        isRTL ? "الاتصال ناجح؛ دابا ربط الأعمدة المطلوبة" : "Connection works; map the required columns",
+        "success"
+      )
+    } catch (error) {
+      showToast(error?.message || "فشل اختبار اتصال Google Sheets", "error")
+    } finally {
+      setGoogleSheetsBusy(false)
+    }
+  }
+
+  async function handleSaveGoogleSheetsIntegration() {
+    const columnMapping = Object.fromEntries(
+      Object.entries(googleSheetsMapping)
+        .filter(([, value]) => value !== "")
+        .map(([field, value]) => [field, Number(value)])
+    )
+    setGoogleSheetsBusy(true)
+    try {
+      await googleSheetsRequest("/api/integrations/google-sheets", {
+        method: "POST",
+        body: {
+          spreadsheetId: googleSheetsSelection.spreadsheetId,
+          spreadsheetTitle: googleSheetsSelection.spreadsheetTitle,
+          worksheetId: Number(googleSheetsSelection.worksheetId),
+          worksheetTitle: googleSheetsSelection.worksheetTitle,
+          headerRow: Number(googleSheetsSelection.headerRow),
+          dataStartRow: Number(googleSheetsSelection.dataStartRow),
+          pollIntervalMinutes: Number(googleSheetsSelection.pollIntervalMinutes),
+          columnMapping,
+          confirmationTemplateName: googleSheetsSelection.confirmationTemplateName.trim() || undefined,
+          confirmationTemplateLanguage: googleSheetsSelection.confirmationTemplateLanguage,
+          twilioContentSid: googleSheetsSelection.twilioContentSid.trim() || undefined,
+        },
+      })
+      setGoogleSheetsMapping({})
+      setGoogleSheetsHeaders([])
+      showToast(isRTL ? "تحفظ إعداد Google Sheets؛ فعّل المزامنة من اللائحة" : "Spreadsheet saved; enable sync from the list")
+      await fetchGoogleSheetsSettings()
+    } catch (error) {
+      showToast(error?.message || "تعذر حفظ إعداد Google Sheets", "error")
+    } finally {
+      setGoogleSheetsBusy(false)
+    }
+  }
+
+  async function handleToggleGoogleSheetsIntegration(integration) {
+    setGoogleSheetsBusy(true)
+    try {
+      await googleSheetsRequest(`/api/integrations/google-sheets/${integration.id}`, {
+        method: "PATCH",
+        body: { isEnabled: !integration.isEnabled },
+      })
+      await fetchGoogleSheetsSettings()
+      showToast(
+        !integration.isEnabled
+          ? (isRTL ? "تفعلات المزامنة" : "Synchronization enabled")
+          : (isRTL ? "توقفت المزامنة" : "Synchronization paused")
+      )
+    } catch (error) {
+      showToast(error?.message || "تعذر تغيير حالة المزامنة", "error")
+    } finally {
+      setGoogleSheetsBusy(false)
+    }
+  }
+
+  async function handleDisconnectGoogleSheets() {
+    const accepted = window.confirm(
+      isRTL
+        ? "غادي يتفصل حساب Google وتتوقف المزامنة، والطلبيات المستوردة غتبقى محفوظة. واش نكمل؟"
+        : "Disconnect Google and pause sync? Imported orders will be kept."
+    )
+    if (!accepted) return
+
+    setGoogleSheetsBusy(true)
+    try {
+      const data = await googleSheetsRequest("/api/integrations/google-sheets", { method: "DELETE" })
+      await fetchGoogleSheetsSettings()
+      showToast(
+        data.revoked === false
+          ? (isRTL ? "تفصل الحساب محلياً؛ Google ما أكدش إلغاء التوكن" : "Disconnected locally; Google did not confirm revocation")
+          : (isRTL ? "تفصل حساب Google وتوقفت المزامنة" : "Google account disconnected")
+      )
+    } catch (error) {
+      showToast(error?.message || "تعذر فصل حساب Google Sheets", "error")
+    } finally {
+      setGoogleSheetsBusy(false)
+    }
+  }
+
   async function handleTestTwilioConnection() {
     if (!twilioForm.accountSid?.trim() || !twilioForm.authToken?.trim() || !twilioForm.phoneNumber?.trim()) {
       showToast("أدخل بيانات Twilio كاملة", "error")
@@ -1013,6 +1394,8 @@ export default function SettingsPage() {
 
   const tabs = [
     { key: "agent",         label: t('settings.tab_agent'),         icon: Bot },
+    { key: "openai",        label: t('settings.tab_openai'),        icon: Sparkles },
+    { key: "sheets",        label: t('settings.tab_google_sheets'), icon: FileSpreadsheet },
     { key: "workhours",     label: t('settings.tab_workhours'),     icon: Clock },
     { key: "objections",    label: t('settings.tab_objections'),    icon: MessageCircle },
     { key: "whatsapp",      label: t('settings.tab_whatsapp'),      icon: Phone },
@@ -1127,6 +1510,403 @@ export default function SettingsPage() {
           )
         })}
       </div>
+
+      {activeTab === "openai" && (
+        <div className="flex flex-col gap-3 max-w-lg">
+          <Section title="OpenAI">
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                {isRTL
+                  ? "استعمل API Key ديالك. المفتاح كيتخزن مشفراً وما كيبانش من بعد الحفظ."
+                  : "Utilisez votre propre clé API. Elle est chiffrée et ne sera jamais réaffichée après l'enregistrement."}
+              </p>
+
+              <div className={cn(
+                "rounded-xl border px-4 py-3 text-sm",
+                openaiSettings.hasApiKey
+                  ? "border-emerald-500/25 bg-emerald-500/5 text-emerald-700 dark:text-emerald-400"
+                  : "border-amber-500/25 bg-amber-500/5 text-amber-700 dark:text-amber-400"
+              )}>
+                {loadingOpenAI
+                  ? (isRTL ? "كنحمّلو إعدادات OpenAI..." : "Chargement des paramètres OpenAI...")
+                  : openaiSettings.hasApiKey
+                    ? (isRTL ? "API Key محفوظ ومفعّل" : "Clé API enregistrée")
+                    : (isRTL ? "مازال ما ضفتيش API Key" : "Aucune clé API enregistrée")}
+              </div>
+
+              <Field
+                label="OpenAI API Key"
+                hint={openaiSettings.hasApiKey
+                  ? (isRTL ? "خلي الخانة خاوية إلا ما بغيتيش تبدل المفتاح." : "Laissez vide pour conserver la clé actuelle.")
+                  : (isRTL ? "المفتاح كيتحقق منو قبل ما يتحفظ." : "La clé est vérifiée avant son enregistrement.")}
+              >
+                <div className="relative">
+                  <input
+                    type={showOpenAIKey ? "text" : "password"}
+                    autoComplete="new-password"
+                    value={openaiSettings.apiKey}
+                    onChange={(event) => setOpenaiSettings((current) => ({ ...current, apiKey: event.target.value }))}
+                    placeholder={openaiSettings.hasApiKey ? "••••••••••••••••" : "sk-..."}
+                    className={cn(inputCls, "pr-3 pl-10")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowOpenAIKey((visible) => !visible)}
+                    aria-label={showOpenAIKey ? "Hide API key" : "Show API key"}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    {showOpenAIKey ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </Field>
+
+              <Field label={isRTL ? "موديل OpenAI" : "Modèle OpenAI"}>
+                <select
+                  value={openaiSettings.model}
+                  onChange={(event) => setOpenaiSettings((current) => ({ ...current, model: event.target.value }))}
+                  className={inputCls}
+                >
+                  {OPENAI_MODELS.map((model) => (
+                    <option key={model.id} value={model.id}>{model.label}</option>
+                  ))}
+                </select>
+              </Field>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  onClick={handleSaveOpenAISettings}
+                  disabled={savingOpenAI || testingOpenAI || loadingOpenAI}
+                  className="flex-1 flex items-center gap-2 justify-center bg-brand-600 text-white py-3 rounded-xl text-sm font-semibold hover:bg-brand-700 transition-all shadow-md shadow-brand-600/25 disabled:opacity-50"
+                >
+                  {savingOpenAI ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                  {savingOpenAI
+                    ? (isRTL ? "كيحفظ..." : "Enregistrement...")
+                    : (isRTL ? "حفظ إعدادات OpenAI" : "Enregistrer OpenAI")}
+                </button>
+                <button
+                  onClick={handleTestOpenAIConnection}
+                  disabled={testingOpenAI || savingOpenAI || loadingOpenAI}
+                  className="flex-1 flex items-center gap-2 justify-center bg-secondary border border-border text-foreground py-3 rounded-xl text-sm font-semibold hover:bg-secondary/80 transition-all disabled:opacity-50"
+                >
+                  {testingOpenAI ? <Loader2 size={15} className="animate-spin" /> : <Zap size={15} />}
+                  {testingOpenAI
+                    ? (isRTL ? "كيختبر الاتصال..." : "Test en cours...")
+                    : (isRTL ? "اختبار الاتصال" : "Tester la connexion")}
+                </button>
+              </div>
+            </div>
+          </Section>
+        </div>
+      )}
+
+      {activeTab === "sheets" && (
+        <div className="flex flex-col gap-3 max-w-3xl">
+          <Section title="Google Sheets">
+            <div className="flex flex-col gap-4">
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                {isRTL
+                  ? "ربط Google آمن لكل تاجر. تقدر تزيد أكثر من Spreadsheet وWorksheet، وكل وحدة عندها ربط أعمدة ومزامنة مستقلة."
+                  : "Secure merchant-specific Google access. Add multiple spreadsheets and worksheets, each with its own mapping and sync settings."}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={cn(
+                  "rounded-full px-3 py-1 text-xs font-semibold border",
+                  googleSheetsSettings.account?.connected
+                    ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-700"
+                    : "border-amber-500/30 bg-amber-500/5 text-amber-700"
+                )}>
+                  {loadingGoogleSheets
+                    ? (isRTL ? "كنتحققو من الاتصال..." : "Checking connection...")
+                    : googleSheetsSettings.account?.connected
+                      ? `${isRTL ? "مرتبط بحساب" : "Connected as"} ${googleSheetsSettings.account.googleEmail || "Google"}`
+                      : (isRTL ? "حساب Google غير مربوط" : "Google account not connected")}
+                </span>
+                {!googleSheetsSettings.account?.connected ? (
+                  <button
+                    type="button"
+                    onClick={handleConnectGoogleSheets}
+                    disabled={googleSheetsBusy || loadingGoogleSheets}
+                    className="flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    {googleSheetsBusy ? <Loader2 size={15} className="animate-spin" /> : <Link2 size={15} />}
+                    {isRTL ? "ربط حساب Google" : "Connect Google Account"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleDisconnectGoogleSheets}
+                    disabled={googleSheetsBusy}
+                    className="flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-foreground disabled:opacity-50"
+                  >
+                    <XCircle size={15} />
+                    {isRTL ? "فصل الحساب" : "Disconnect"}
+                  </button>
+                )}
+              </div>
+            </div>
+          </Section>
+
+          {googleSheetsSettings.account?.connected && (
+            <Section title={isRTL ? "إضافة Spreadsheet وWorksheet" : "Add a spreadsheet and worksheet"}>
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleChooseGoogleSpreadsheet}
+                    disabled={googleSheetsBusy}
+                    className="flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold hover:border-brand-600/40 disabled:opacity-50"
+                  >
+                    {googleSheetsBusy ? <Loader2 size={15} className="animate-spin" /> : <FileSpreadsheet size={15} />}
+                    {isRTL ? "اختار Spreadsheet" : "Choose Spreadsheet"}
+                  </button>
+                  {googleSheetsSelection.spreadsheetTitle && (
+                    <span className="text-sm text-muted-foreground">
+                      {googleSheetsSelection.spreadsheetTitle}
+                    </span>
+                  )}
+                </div>
+
+                {googleSheetsWorksheets.length > 0 && (
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Field label="Worksheet">
+                      <select
+                        value={googleSheetsSelection.worksheetId}
+                        onChange={(event) => {
+                          const worksheet = googleSheetsWorksheets.find((item) => String(item.id) === event.target.value)
+                          setGoogleSheetsSelection((current) => ({
+                            ...current,
+                            worksheetId: event.target.value,
+                            worksheetTitle: worksheet?.title || "",
+                          }))
+                          setGoogleSheetsHeaders([])
+                          setGoogleSheetsMapping({})
+                        }}
+                        className={inputCls}
+                      >
+                        {googleSheetsWorksheets.map((worksheet) => (
+                          <option key={worksheet.id} value={worksheet.id}>{worksheet.title}</option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label={isRTL ? "صف العناوين" : "Header row"}>
+                      <input
+                        type="number"
+                        min="1"
+                        value={googleSheetsSelection.headerRow}
+                        onChange={(event) => setGoogleSheetsSelection((current) => ({
+                          ...current,
+                          headerRow: event.target.value,
+                          dataStartRow: Math.max(Number(event.target.value) + 1, Number(current.dataStartRow)),
+                        }))}
+                        className={inputCls}
+                      />
+                    </Field>
+                    <Field label={isRTL ? "أول صف للطلبيات" : "First order row"}>
+                      <input
+                        type="number"
+                        min={Number(googleSheetsSelection.headerRow) + 1}
+                        value={googleSheetsSelection.dataStartRow}
+                        onChange={(event) => setGoogleSheetsSelection((current) => ({
+                          ...current,
+                          dataStartRow: event.target.value,
+                        }))}
+                        className={inputCls}
+                      />
+                    </Field>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-end gap-3">
+                  <Field label={isRTL ? "تكرار المزامنة" : "Sync interval"}>
+                    <select
+                      value={googleSheetsSelection.pollIntervalMinutes}
+                      onChange={(event) => setGoogleSheetsSelection((current) => ({
+                        ...current,
+                        pollIntervalMinutes: Number(event.target.value),
+                      }))}
+                      className={inputCls}
+                    >
+                      {[5, 15, 30, 60].map((minutes) => (
+                        <option key={minutes} value={minutes}>
+                          {isRTL ? `كل ${minutes} دقيقة` : `Every ${minutes} minutes`}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <button
+                    type="button"
+                    onClick={handleTestGoogleSheets}
+                    disabled={googleSheetsBusy || !googleSheetsSelection.spreadsheetId || googleSheetsSelection.worksheetId === ""}
+                    className="flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold disabled:opacity-50"
+                  >
+                    {googleSheetsBusy ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
+                    {isRTL ? "اختبار الاتصال" : "Test Connection"}
+                  </button>
+                </div>
+
+                {googleSheetsHeaders.length > 0 && (
+                  <div className="flex flex-col gap-3 border-t border-border pt-4">
+                    <div>
+                      <h3 className="text-sm font-bold text-foreground">
+                        {isRTL ? "ربط الأعمدة" : "Map columns"}
+                      </h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {isRTL
+                          ? "معرّف الطلب الفريد مطلوب لمنع التكرار. الأعمدة اللي عليها * ضرورية."
+                          : "A unique order ID is required to prevent duplicates. Fields marked * are required."}
+                      </p>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {[
+                        ["externalOrderId", isRTL ? "Unique Order ID *" : "Unique Order ID *", true],
+                        ["customerName", isRTL ? "اسم الزبون *" : "Customer name *", true],
+                        ["customerPhone", isRTL ? "هاتف الزبون *" : "Customer phone *", true],
+                        ["address", isRTL ? "العنوان *" : "Address *", true],
+                        ["productName", isRTL ? "المنتج *" : "Product *", true],
+                        ["quantity", isRTL ? "الكمية *" : "Quantity *", true],
+                        ["totalAmount", isRTL ? "الثمن الإجمالي *" : "Total amount *", true],
+                        ["city", isRTL ? "المدينة" : "City", false],
+                        ["fulfillmentStatus", isRTL ? "حالة التوصيل" : "Fulfillment status", false],
+                        ["confirmationStatus", isRTL ? "حالة التأكيد" : "Confirmation status", false],
+                        ["whatsappOptIn", isRTL ? "موافقة WhatsApp" : "WhatsApp opt-in", false],
+                      ].map(([field, label, required]) => (
+                        <Field key={field} label={label}>
+                          <select
+                            value={googleSheetsMapping[field] ?? ""}
+                            onChange={(event) => setGoogleSheetsMapping((current) => ({
+                              ...current,
+                              [field]: event.target.value,
+                            }))}
+                            className={inputCls}
+                            required={required}
+                          >
+                            <option value="">{isRTL ? "اختار العمود" : "Select a column"}</option>
+                            {googleSheetsHeaders.map((header, index) => (
+                              <option key={`${index}-${header}`} value={index}>
+                                {header || (isRTL ? `عمود ${index + 1}` : `Column ${index + 1}`)}
+                              </option>
+                            ))}
+                          </select>
+                        </Field>
+                      ))}
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {waProvider === "twilio" ? (
+                        <Field
+                          label="Twilio Content SID"
+                          hint={isRTL
+                            ? "قالب WhatsApp معتمد من Twilio؛ المتغيرات بالترتيب: الاسم، المنتج، الكمية، الثمن."
+                            : "Approved Twilio WhatsApp Content template. Variables: name, product, quantity, amount."}
+                        >
+                          <input
+                            type="text"
+                            value={googleSheetsSelection.twilioContentSid}
+                            onChange={(event) => setGoogleSheetsSelection((current) => ({
+                              ...current,
+                              twilioContentSid: event.target.value.trim(),
+                            }))}
+                            placeholder="HX..."
+                            className={inputCls}
+                          />
+                        </Field>
+                      ) : (
+                        <>
+                          <Field
+                            label={isRTL ? "اسم قالب Meta المعتمد" : "Approved Meta template name"}
+                            hint={isRTL
+                              ? "القالب خاصو يقبل 4 متغيرات: الاسم، المنتج، الكمية، الثمن."
+                              : "The approved template must accept 4 body variables: name, product, quantity, amount."}
+                          >
+                            <input
+                              type="text"
+                              value={googleSheetsSelection.confirmationTemplateName}
+                              onChange={(event) => setGoogleSheetsSelection((current) => ({
+                                ...current,
+                                confirmationTemplateName: event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""),
+                              }))}
+                              placeholder="order_confirmation"
+                              className={inputCls}
+                            />
+                          </Field>
+                          <Field label={isRTL ? "لغة القالب" : "Template language"}>
+                            <input
+                              type="text"
+                              value={googleSheetsSelection.confirmationTemplateLanguage}
+                              onChange={(event) => setGoogleSheetsSelection((current) => ({
+                                ...current,
+                                confirmationTemplateLanguage: event.target.value,
+                              }))}
+                              placeholder="fr or ar"
+                              className={inputCls}
+                            />
+                          </Field>
+                        </>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSaveGoogleSheetsIntegration}
+                      disabled={googleSheetsBusy}
+                      className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                      {googleSheetsBusy ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                      {isRTL ? "حفظ الربط" : "Save spreadsheet"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </Section>
+          )}
+
+          {googleSheetsSettings.integrations.length > 0 && (
+            <Section title={isRTL ? "الربوط والمزامنة" : "Connected spreadsheets"}>
+              <div className="flex flex-col divide-y divide-border">
+                {googleSheetsSettings.integrations.map((integration) => (
+                  <div key={integration.id} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {integration.name} · {integration.worksheetTitle}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {isRTL ? "تكرار المزامنة" : "Sync interval"}: {integration.pollIntervalMinutes} min
+                        {" · "}
+                        {isRTL ? "آخر مزامنة" : "Last sync"}: {integration.lastSyncAt
+                          ? new Date(integration.lastSyncAt).toLocaleString()
+                          : (isRTL ? "مازال" : "Not yet")}
+                      </p>
+                      {integration.lastError && (
+                        <p className="mt-1 text-xs text-red-600">{integration.lastError}</p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleGoogleSheetsIntegration(integration)}
+                      disabled={googleSheetsBusy}
+                      className={cn(
+                        "rounded-xl border px-3 py-2 text-xs font-semibold disabled:opacity-50",
+                        integration.isEnabled
+                          ? "border-emerald-500/30 text-emerald-700"
+                          : "border-border text-muted-foreground"
+                      )}
+                    >
+                      {integration.isEnabled
+                        ? (isRTL ? "إيقاف المزامنة" : "Pause sync")
+                        : (isRTL ? "تفعيل المزامنة" : "Enable sync")}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
+          <p className="text-xs text-muted-foreground">
+            {isRTL
+              ? "للتواصل الأول عبر WhatsApp خاص موافقة الزبون وقالب معتمد فـ Meta أو Twilio. الطلبات اللي بلا جواب كتولي NO_RESPONSE بعد 12 ساعة من نجاح إرسال أول قالب."
+              : "First-contact WhatsApp requires customer opt-in and an approved Meta or Twilio template. Orders become NO_RESPONSE 12 hours after the first successful template send."}
+          </p>
+        </div>
+      )}
 
       {/* ════ Tab: شخصية Agent ════════════════════════ */}
       {activeTab === "agent" && (

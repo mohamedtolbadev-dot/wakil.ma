@@ -9,30 +9,31 @@ datasource db {
 }
 
 model User {
-  id                String             @id @default(cuid())
-  name              String
-  email             String             @unique
-  password          String?
-  phone             String?
-  storeName         String
-  plan              Plan               @default(FREE)
-  planExpiresAt     DateTime?
-  role              UserRole           @default(USER)
-  isActive          Boolean            @default(true)
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
-  googleId          String?            @unique(map: "googleId")
-  agent             Agent?
-  products          Product[]
-  conversations     Conversation[]
-  customers         Customer[]
-  notifications     Notification[]
-  orders            Order[]
-  invoices          Invoice[]
-  monthlyUsage      MonthlyUsage[]
-  campaigns         Campaign[]
-  campaignTemplates CampaignTemplate[]
-  blogPosts         BlogPost[]
+  id                       String                    @id @default(cuid())
+  name                     String
+  email                    String                    @unique
+  password                 String?
+  phone                    String?
+  storeName                String
+  plan                     Plan                      @default(FREE)
+  planExpiresAt            DateTime?
+  role                     UserRole                  @default(USER)
+  isActive                 Boolean                   @default(true)
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @updatedAt
+  googleId                 String?                   @unique(map: "googleId")
+  agent                    Agent?
+  products                 Product[]
+  conversations            Conversation[]
+  customers                Customer[]
+  notifications            Notification[]
+  orders                   Order[]
+  invoices                 Invoice[]
+  monthlyUsage             MonthlyUsage[]
+  blogPosts                BlogPost[]
+  googleSheetsAccount      GoogleSheetsAccount?
+  googleSheetsIntegrations GoogleSheetsIntegration[]
+  googleSheetsOAuthStates  GoogleSheetsOAuthState[]
 
   @@map("users")
 }
@@ -66,38 +67,40 @@ model VerificationToken {
 }
 
 model Agent {
-  id                  String   @id @default(cuid())
-  userId              String   @unique
-  name                String   @default("Agent")
-  domain              String   @default("تجارة عامة")
-  style               String   @default("friendly")
-  language            String   @default("darija")
-  isActive            Boolean  @default(true)
-  instructions        String?  @db.Text
-  productInstructions String?  @db.Text
+  id                  String  @id @default(cuid())
+  userId              String  @unique
+  name                String  @default("Agent")
+  domain              String  @default("تجارة عامة")
+  style               String  @default("friendly")
+  language            String  @default("darija")
+  isActive            Boolean @default(true)
+  instructions        String? @db.Text
+  productInstructions String? @db.Text
+  openaiApiKey        String? @db.Text
+  openaiModel         String  @default("gpt-4o")
   // Meta WhatsApp Cloud API
   whatsappPhoneId     String?
-  whatsappToken       String?  @db.Text
+  whatsappToken       String? @db.Text
 
   // Twilio WhatsApp
-  waProvider          String   @default("meta") // "meta" | "twilio"
-  twilioAccountSid    String?
-  twilioAuthToken     String?  @db.Text
-  twilioPhoneNumber   String?  // e.g. +16204072940
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-  selectedProductId   String?
-  offlineMessage      String?  @db.Text
-  postSaleMessage     String?  @db.Text
+  waProvider           String   @default("meta") // "meta" | "twilio"
+  twilioAccountSid     String?
+  twilioAuthToken      String?  @db.Text
+  twilioPhoneNumber    String? // e.g. +16204072940
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  selectedProductId    String?
+  offlineMessage       String?  @db.Text
+  postSaleMessage      String?  @db.Text
   replyDelayMaxSeconds Int      @default(0)
   replyDelayMinSeconds Int      @default(0)
   replyDelayMode       String   @default("instant")
-  welcomeMessage      String?  @db.Text
-  workEnd             String   @default("18:00")
-  workHoursEnabled    Boolean  @default(false)
-  workStart           String   @default("09:00")
-  verifyToken         String?  @default(uuid())
-  voiceReplyEnabled   Boolean  @default(false)
+  welcomeMessage       String?  @db.Text
+  workEnd              String   @default("18:00")
+  workHoursEnabled     Boolean  @default(false)
+  workStart            String   @default("09:00")
+  verifyToken          String?  @default(uuid())
+  voiceReplyEnabled    Boolean  @default(false)
 
   // ✅ رسائل الطلبيات التلقائية
   orderConfirmMessage   String? @db.Text
@@ -114,6 +117,90 @@ model Agent {
   @@map("agents")
 }
 
+model GoogleSheetsAccount {
+  id                    String                    @id @default(cuid())
+  userId                String                    @unique(map: "gsa_user_id_key")
+  googleEmail           String?
+  refreshTokenEncrypted String?                   @db.Text
+  accessTokenEncrypted  String?                   @db.Text
+  accessTokenExpiresAt  DateTime?
+  connectedAt           DateTime?
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+  user                  User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  integrations          GoogleSheetsIntegration[]
+
+  @@map("google_sheets_accounts")
+}
+
+model GoogleSheetsOAuthState {
+  id                    String   @id @default(cuid())
+  userId                String
+  stateHash             String   @unique(map: "gsos_state_hash_key")
+  codeVerifierEncrypted String   @db.Text
+  expiresAt             DateTime
+  createdAt             DateTime @default(now())
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt], map: "gsos_user_expiry_idx")
+  @@map("google_sheets_oauth_states")
+}
+
+model GoogleSheetsIntegration {
+  id                           String                  @id @default(cuid())
+  userId                       String
+  accountId                    String
+  name                         String                  @default("Google Sheets")
+  spreadsheetId                String
+  spreadsheetTitle             String?
+  worksheetId                  Int
+  worksheetTitle               String
+  headerRow                    Int                     @default(1)
+  dataStartRow                 Int                     @default(2)
+  columnMapping                Json?
+  confirmationTemplateName     String?
+  confirmationTemplateLanguage String                  @default("fr")
+  twilioContentSid             String?
+  isEnabled                    Boolean                 @default(false)
+  pollIntervalMinutes          Int                     @default(5)
+  syncState                    GoogleSheetsSyncState   @default(IDLE)
+  lastSyncAt                   DateTime?
+  nextSyncAt                   DateTime?
+  syncCursorRow                Int                     @default(0)
+  syncLockUntil                DateTime?
+  failureCount                 Int                     @default(0)
+  lastError                    String?                 @db.Text
+  createdAt                    DateTime                @default(now())
+  updatedAt                    DateTime                @updatedAt
+  user                         User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account                      GoogleSheetsAccount     @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  orderLinks                   GoogleSheetsOrderLink[]
+
+  @@unique([accountId, spreadsheetId, worksheetId], map: "gsi_account_sheet_tab_key")
+  @@index([userId, isEnabled, nextSyncAt], map: "gsi_user_enabled_due_idx")
+  @@map("google_sheets_integrations")
+}
+
+model GoogleSheetsOrderLink {
+  id                 String                     @id @default(cuid())
+  integrationId      String
+  orderId            String                     @unique(map: "gsol_order_id_key")
+  externalOrderId    String
+  sheetRowNumber     Int?
+  lastSyncedSnapshot Json?
+  syncState          GoogleSheetsOrderSyncState @default(PENDING)
+  lastSyncedAt       DateTime?
+  lastError          String?                    @db.Text
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  integration        GoogleSheetsIntegration    @relation(fields: [integrationId], references: [id], onDelete: Restrict)
+  order              Order                      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@unique([integrationId, externalOrderId], map: "gsol_integration_external_id_key")
+  @@index([integrationId, syncState], map: "gsol_integration_state_idx")
+  @@map("google_sheets_order_links")
+}
+
 model ObjectionReply {
   id      String @id @default(cuid())
   agentId String
@@ -126,7 +213,7 @@ model ObjectionReply {
 }
 
 model Product {
-  id          String     @id @default(cuid())
+  id          String   @id @default(cuid())
   userId      String
   name        String
   price       Float
@@ -135,20 +222,19 @@ model Product {
   /// Optional category for grouping/filtering (simple string, no separate model).
   category    String?
   /// JSON array of variant groups: [{ name: "Taille", options: ["S","M","L"] }, ...]
-  variants    String?    @db.Text
+  variants    String?  @db.Text
   /// If false, AI should NOT proactively ask "how many units?" (e.g. phones, furniture).
   /// Customer can still explicitly request multiple.
-  askQuantity Boolean    @default(true)
-  description String?    @db.Text
-  isActive    Boolean    @default(true)
-  questions   Int        @default(0)
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  images      String?    @db.Text
-  videos      String?    @db.Text
-  stock       Int        @default(0)
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  campaigns   Campaign[]
+  askQuantity Boolean  @default(true)
+  description String?  @db.Text
+  isActive    Boolean  @default(true)
+  questions   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  images      String?  @db.Text
+  videos      String?  @db.Text
+  stock       Int      @default(0)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("products")
 }
@@ -167,6 +253,7 @@ model Conversation {
   user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   customer    Customer          @relation(fields: [customerId], references: [id])
   messages    Message[]
+  orders      Order[]
 
   @@map("conversations")
 }
@@ -187,25 +274,19 @@ model Message {
 }
 
 model Customer {
-  id                   String              @id @default(cuid())
-  userId               String
-  name                 String
-  phone                String
-  tag                  CustomerTag         @default(NEW)
-  totalSpent           Float               @default(0)
-  ordersCount          Int                 @default(0)
-  lastSeen             DateTime            @default(now())
-  marketingOptInAt     DateTime?
-  marketingOptInSource String?
-  marketingOptOutAt    DateTime?
-  outboundBlocked      Boolean             @default(false)
-  lastMarketingSentAt  DateTime?
-  createdAt            DateTime            @default(now())
-  updatedAt            DateTime            @updatedAt
-  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  conversations        Conversation[]
-  orders               Order[]
-  campaignRecipients   CampaignRecipient[]
+  id            String         @id @default(cuid())
+  userId        String
+  name          String
+  phone         String
+  tag           CustomerTag    @default(NEW)
+  totalSpent    Float          @default(0)
+  ordersCount   Int            @default(0)
+  lastSeen      DateTime       @default(now())
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+  orders        Order[]
 
   @@unique([userId, phone])
   @@map("customers")
@@ -282,31 +363,27 @@ enum OrderStatus {
   CANCELLED
 }
 
-enum CampaignStatus {
-  DRAFT
-  READY
-  RUNNING
-  PAUSED
-  COMPLETED
-  FAILED
+enum OrderConfirmationStatus {
+  NOT_REQUIRED
+  NOT_STARTED
+  WAITING
+  CONFIRMED
   CANCELLED
+  NO_RESPONSE
 }
 
-enum CampaignAudienceType {
-  ALL_BUYERS
-  SAME_PRODUCT_BUYERS
-  SAME_CATEGORY_BUYERS
-  TAG_BUYERS
-  RECENT_BUYERS
+enum GoogleSheetsSyncState {
+  IDLE
+  RUNNING
+  SUCCESS
+  ERROR
 }
 
-enum CampaignRecipientStatus {
+enum GoogleSheetsOrderSyncState {
   PENDING
-  SKIPPED
-  SENT
-  FAILED
-  REPLIED
-  OPTED_OUT
+  SYNCED
+  CONFLICT
+  ERROR
 }
 
 enum BlogPostStatus {
@@ -316,122 +393,49 @@ enum BlogPostStatus {
 }
 
 model Order {
-  id             String      @id @default(cuid())
-  userId         String
-  customerId     String?
-  conversationId String?
-  customerName   String
-  customerPhone  String
-  productId      String?
-  productName    String
+  id                         String                  @id @default(cuid())
+  userId                     String
+  customerId                 String?
+  conversationId             String?
+  customerName               String
+  customerPhone              String
+  productId                  String?
+  productName                String
   /// Selected variant, e.g. "Taille: L / Couleur: Rouge" — populated by AI
-  variant        String?
-  quantity       Int         @default(1)
-  totalAmount    Float
-  status         OrderStatus @default(PENDING)
-  city           String?
-  address        String?     @db.Text
-  notes          String?     @db.Text
-  confirmSent    Boolean     @default(false)
-  shipSent       Boolean     @default(false)
-  deliverSent    Boolean     @default(false)
-  trackingNumber String?
-  deliveryReference String? @unique
-  deliveryStatus String?
-  sentToDeliveryAt DateTime?
+  variant                    String?
+  quantity                   Int                     @default(1)
+  totalAmount                Float
+  status                     OrderStatus             @default(PENDING)
+  confirmationStatus         OrderConfirmationStatus @default(NOT_REQUIRED)
+  confirmationSentAt         DateTime?
+  lastCustomerContactAt      DateTime?
+  confirmationAttempts       Int                     @default(0)
+  city                       String?
+  address                    String?                 @db.Text
+  notes                      String?                 @db.Text
+  confirmSent                Boolean                 @default(false)
+  shipSent                   Boolean                 @default(false)
+  deliverSent                Boolean                 @default(false)
+  trackingNumber             String?
+  deliveryReference          String?                 @unique
+  deliveryStatus             String?
+  sentToDeliveryAt           DateTime?
   lastNotifiedDeliveryStatus String?
-  deliveryProviderName String?
-  isDraft        Boolean     @default(false)
-  missingFields  String?     @db.Text
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
-  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  customer       Customer?   @relation(fields: [customerId], references: [id])
+  deliveryProviderName       String?
+  isDraft                    Boolean                 @default(false)
+  missingFields              String?                 @db.Text
+  createdAt                  DateTime                @default(now())
+  updatedAt                  DateTime                @updatedAt
+  user                       User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customer                   Customer?               @relation(fields: [customerId], references: [id])
+  conversation               Conversation?           @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  googleSheetsLink           GoogleSheetsOrderLink?
 
   @@index([userId, status])
   @@index([userId, createdAt])
+  @@index([confirmationStatus, confirmationSentAt], map: "orders_confirmation_status_sent_idx")
+  @@index([conversationId], map: "orders_conversation_id_idx")
   @@map("orders")
-}
-
-model CampaignTemplate {
-  id               String     @id @default(cuid())
-  userId           String
-  name             String
-  metaTemplateName String
-  language         String     @default("fr")
-  headerType       String?
-  bodyVariables    Json?
-  previewText      String?    @db.Text
-  isActive         Boolean    @default(true)
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
-  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  campaigns        Campaign[]
-
-  @@unique([userId, metaTemplateName, language])
-  @@index([userId, isActive])
-  @@map("campaign_templates")
-}
-
-model Campaign {
-  id                    String               @id @default(cuid())
-  userId                String
-  productId             String?
-  templateId            String?
-  name                  String
-  status                CampaignStatus       @default(DRAFT)
-  audienceType          CampaignAudienceType
-  filtersJson           Json?
-  templateVariablesJson Json?
-  batchSize             Int                  @default(25)
-  audienceCount         Int                  @default(0)
-  eligibleCount         Int                  @default(0)
-  sentCount             Int                  @default(0)
-  failedCount           Int                  @default(0)
-  skippedCount          Int                  @default(0)
-  repliedCount          Int                  @default(0)
-  scheduledAt           DateTime?
-  startedAt             DateTime?
-  completedAt           DateTime?
-  lastDispatchedAt      DateTime?
-  createdAt             DateTime             @default(now())
-  updatedAt             DateTime             @updatedAt
-  user                  User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  product               Product?             @relation(fields: [productId], references: [id], onDelete: SetNull)
-  template              CampaignTemplate?    @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  recipients            CampaignRecipient[]
-
-  @@index([userId, status])
-  @@index([userId, createdAt])
-  @@index([productId])
-  @@index([templateId])
-  @@map("campaigns")
-}
-
-model CampaignRecipient {
-  id            String                  @id @default(cuid())
-  campaignId    String
-  customerId    String?
-  customerName  String?
-  phone         String?
-  status        CampaignRecipientStatus @default(PENDING)
-  skipReason    String?
-  variablesJson Json?
-  waMessageId   String?
-  lastError     String?                 @db.Text
-  lastAttemptAt DateTime?
-  sentAt        DateTime?
-  repliedAt     DateTime?
-  optedOutAt    DateTime?
-  createdAt     DateTime                @default(now())
-  updatedAt     DateTime                @updatedAt
-  campaign      Campaign                @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  customer      Customer?               @relation(fields: [customerId], references: [id], onDelete: SetNull)
-
-  @@unique([campaignId, phone])
-  @@index([campaignId, status])
-  @@index([customerId, status])
-  @@map("campaign_recipients")
 }
 
 model Invoice {
@@ -479,4 +483,3 @@ model BlogPost {
   @@index([authorId])
   @@map("blog_posts")
 }
-

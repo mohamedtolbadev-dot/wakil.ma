@@ -24,7 +24,7 @@ const translations = {
       title: "2. كيف نستخدم البيانات",
       items: [
         "تشغيل وكيل المبيعات الذكي والرد على العملاء حسب إعدادات متجرك",
-        "إنشاء الطلبات، إدارة العملاء، التوصيل، الحملات والتحليلات",
+        "إنشاء الطلبات، إدارة العملاء، التوصيل والتحليلات",
         "إرسال التنبيهات ورسائل الحالة المرتبطة بالطلبات والحساب",
         "تحسين استقرار المنصة وجودة الخدمة",
       ],
@@ -73,7 +73,7 @@ const translations = {
       title: "2. Utilisation des donnees",
       items: [
         "Faire fonctionner l'agent de vente IA selon les parametres de votre boutique",
-        "Creer les commandes, gerer les clients, la livraison, les campagnes et les analytics",
+        "Creer les commandes, gerer les clients, la livraison et les analytics",
         "Envoyer les notifications liees aux commandes, aux statuts et au compte",
         "Ameliorer la stabilite de la plateforme et la qualite du service",
       ],

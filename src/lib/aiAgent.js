@@ -23,7 +23,8 @@ import {
 } from "./productMatching.mjs"
 import { reserveAIReply, releaseAIReplyReservation, recordAIUsage, estimateCostUsd, getEffectivePlan } from "@/lib/usageLimits"
 import { sendAgentWhatsAppMessage as sendWhatsAppMessage } from "@/lib/whatsappProvider"
-import { decryptAgentSecrets } from "@/lib/secretCrypto"
+import { decryptAgentSecrets, decryptSecret } from "@/lib/secretCrypto"
+import { DEFAULT_OPENAI_MODEL, isSupportedOpenAIModel } from "@/lib/openaiModels"
 // دالة تطبيع رقم الهاتف (منع التكرار)
 export function normalizePhone(phone) {
   if (!phone) return null
@@ -1597,17 +1598,6 @@ const SCORE_MAP = {
   CLOSED:    100,
 }
 // توليد رد AI عبر OpenAI
-function normalizeEnvToken(value) {
-  const normalized = String(value || "").trim()
-  if (!normalized) return ""
-  if (
-    (normalized.startsWith('"') && normalized.endsWith('"')) ||
-    (normalized.startsWith("'") && normalized.endsWith("'"))
-  ) {
-    return normalized.slice(1, -1).trim()
-  }
-  return normalized
-}
 function sanitizeProviderErrorField(value) {
   const text = String(value || "").replace(/\s+/g, " ").trim()
   if (!text) return ""
@@ -1632,17 +1622,6 @@ function getProviderErrorSummary(rawText = "") {
     return ""
   }
 }
-function getOpenAIRuntimeConfig() {
-  const key = normalizeEnvToken(process.env.OPENAI_API_KEY)
-  const model =
-    normalizeEnvToken(process.env.OPENAI_MODEL || process.env.AI_MODEL) ||
-    "gpt-4o"
-  return {
-    key,
-    keySource: key ? "OPENAI_API_KEY" : null,
-    model,
-  }
-}
 export async function generateAIReply({
   agent,
   items,
@@ -1655,18 +1634,18 @@ export async function generateAIReply({
   runtimeContextBlock = "",
   customerIntent = null,
 }) {
-  const {
-    key: openaiKey,
-    keySource: openaiKeySource,
-    model: openaiModel,
-  } = getOpenAIRuntimeConfig()
+  const openaiKey = decryptSecret(agent?.openaiApiKey)
+  const openaiKeySource = openaiKey ? "agent" : null
+  const openaiModel = isSupportedOpenAIModel(agent?.openaiModel)
+    ? agent.openaiModel
+    : DEFAULT_OPENAI_MODEL
   const lang = getAgentLang(agent?.language)
   const fallbackStage = "GREETING"
   const technicalErrorReply = lang === "french"
     ? "Service temporairement indisponible. Réessayez plus tard."
     : "الخدمة متوقفة مؤقتاً. جرب مرة أخرى."
   if (!openaiKey) {
-    console.warn("⚠️ OPENAI_API_KEY not set — skipping AI reply generation")
+    console.warn(`[generateAIReply] OpenAI API key is not configured for agent ${agent?.id || "unknown"}`)
     return {
       reply: lang === "french"
         ? "Service temporairement indisponible. Réessayez plus tard."
@@ -2206,9 +2185,20 @@ async function cancelCustomerOrder({
   if (latestOrder.status === "DELIVERED") {
     return null
   }
+  const isGoogleSheetsOrder = Boolean(await prisma.googleSheetsOrderLink.findUnique({
+    where: { orderId: latestOrder.id },
+    select: { id: true },
+  }))
+  const cancelledAt = new Date()
   const updated = await prisma.order.update({
     where: { id: latestOrder.id },
-    data: { status: "CANCELLED" },
+    data: {
+      status: "CANCELLED",
+      ...(isGoogleSheetsOrder && {
+        confirmationStatus: "CANCELLED",
+        lastCustomerContactAt: cancelledAt,
+      }),
+    },
   })
   if (isCountedStatus(latestOrder.status)) {
     await applyOrderCancellationSideEffects(latestOrder)
@@ -2331,9 +2321,16 @@ async function handlePostOrderAction({
     }
   }
   if (Object.keys(data).length === 0) return null
+  const isGoogleSheetsOrder = Boolean(await prisma.googleSheetsOrderLink.findUnique({
+    where: { orderId: latestOrder.id },
+    select: { id: true },
+  }))
   const updated = await prisma.order.update({
     where: { id: latestOrder.id },
-    data,
+    data: {
+      ...data,
+      ...(isGoogleSheetsOrder && { lastCustomerContactAt: new Date() }),
+    },
   })
   if (isCountedStatus(latestOrder.status)) {
     await applyOrderEditSideEffects(latestOrder, updated)
@@ -2709,6 +2706,37 @@ export async function processIncomingMessage({
       ])
     } catch (err) {
       console.error("[processIncomingMessage] Error fetching current order:", err?.message || err)
+    }
+    try {
+      const unlinkedImportedOrders = await prisma.order.findMany({
+        where: {
+          userId,
+          customerId: customer.id,
+          conversationId: null,
+          isDraft: false,
+          status: { not: "CANCELLED" },
+          confirmationStatus: { in: ["NOT_STARTED", "WAITING", "NO_RESPONSE"] },
+          googleSheetsLink: { isNot: null },
+        },
+        select: { id: true },
+        take: 2,
+      })
+      if (unlinkedImportedOrders.length === 1) {
+        await prisma.order.update({
+          where: { id: unlinkedImportedOrders[0].id },
+          data: { conversationId: conversation.id },
+        })
+      }
+      await prisma.order.updateMany({
+        where: {
+          userId,
+          conversationId: conversation.id,
+          googleSheetsLink: { isNot: null },
+        },
+        data: { lastCustomerContactAt: new Date() },
+      })
+    } catch (err) {
+      console.warn("[processIncomingMessage] Could not update imported order contact time:", err?.message || err)
     }
     if (hasHandledEquivalentInbound({
       conversation,
@@ -3941,6 +3969,28 @@ export async function processIncomingMessage({
           const combinedNotes = safeDeliveryNotes
             ? `\u062A\u0639\u0644\u064A\u0645\u0627\u062A \u0627\u0644\u0632\u0628\u0648\u0646: ${safeDeliveryNotes}\n${baseNote}`
             : baseNote
+          const importedCandidates = hasNewOrderIntent || wantsDifferentProductOrder
+            ? []
+            : await prisma.order.findMany({
+                where: {
+                  userId,
+                  customerId: customer.id,
+                  isDraft: false,
+                  status: { not: "CANCELLED" },
+                  confirmationStatus: { in: ["NOT_STARTED", "WAITING", "NO_RESPONSE"] },
+                  googleSheetsLink: { isNot: null },
+                },
+                orderBy: { updatedAt: "desc" },
+                take: 10,
+              })
+          const matchingImportedOrders = importedCandidates.filter((candidate) =>
+            normalizeProductLookupText(candidate.productName) === normalizeProductLookupText(selectedItem.name)
+          )
+          const importedOrder = matchingImportedOrders.length === 1
+            ? matchingImportedOrders[0]
+            : importedCandidates.length === 1
+              ? importedCandidates[0]
+              : null
           // Guard: look for existing draft/pending order for this conversation to avoid duplicates.
           const existingDraft = await prisma.order.findFirst({
             where: {
@@ -3953,6 +4003,7 @@ export async function processIncomingMessage({
             orderBy: { createdAt: "desc" },
             select: { id: true, status: true },
           })
+          const reusableDraft = importedOrder ? null : existingDraft
           const orderData = {
             customerName: safeResolvedName,
             customerPhone: customer.phone,
@@ -3969,9 +4020,26 @@ export async function processIncomingMessage({
             notes: combinedNotes,
           }
           let order
-          if (existingDraft) {
+          if (importedOrder) {
+            const importedOrderData = { ...orderData }
+            delete importedOrderData.status
+            delete importedOrderData.productId
             order = await prisma.order.update({
-              where: { id: existingDraft.id },
+              where: { id: importedOrder.id },
+              data: {
+                ...importedOrderData,
+                confirmationStatus: "CONFIRMED",
+                lastCustomerContactAt: new Date(),
+                conversationId: conversation.id,
+              },
+            })
+            if (isCountedStatus(importedOrder.status)) {
+              await applyOrderEditSideEffects(importedOrder, order)
+            }
+            console.log(`[Order] Updated imported Google Sheets order: ${order.id.slice(0, 6)}...`)
+          } else if (reusableDraft) {
+            order = await prisma.order.update({
+              where: { id: reusableDraft.id },
               data: orderData,
             })
             console.log(`[Order] Updated existing draft -> confirmed: ${order.id.slice(0, 6)}... | Addr: "${order.address?.slice(0, 30)}..." | Qty: ${order.quantity} | Total: ${order.totalAmount}`)
@@ -3986,7 +4054,9 @@ export async function processIncomingMessage({
             })
             console.log(`[Order] Created new confirmed order: ${order.id.slice(0, 6)}... | Addr: "${order.address?.slice(0, 30)}..." | Qty: ${order.quantity} | Total: ${order.totalAmount}`)
           }
-          await applyOrderCountedSideEffects(order)
+          if (!importedOrder) {
+            await applyOrderCountedSideEffects(order)
+          }
           try {
             const confirmTemplate = agent.orderConfirmMessage?.trim()
             let customConfirmSent = false
@@ -4032,11 +4102,13 @@ export async function processIncomingMessage({
             const confirmedOrder = await prisma.order.update({
               where: { id: order.id },
               data: {
-                status: "CONFIRMED",
+                ...(importedOrder
+                  ? { confirmationStatus: "CONFIRMED", lastCustomerContactAt: new Date() }
+                  : { status: "CONFIRMED" }),
                 ...(customConfirmSent ? { confirmSent: true } : {}),
               },
             })
-            console.log(`[AutoConfirm] Order ${order.id.slice(0, 6)} promoted: PENDING -> CONFIRMED`)
+            console.log(`[AutoConfirm] Order ${order.id.slice(0, 6)} ${importedOrder ? "confirmation recorded" : "promoted: PENDING -> CONFIRMED"}`)
             Object.assign(order, {
               status: confirmedOrder.status,
               confirmSent: confirmedOrder.confirmSent,

@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 import {
   FileText, Clock, CheckCircle2, XCircle,
   AlertCircle, CalendarDays, DollarSign, CreditCard,
-  Loader2, Send, Zap, Package, Megaphone, Download,
+  Loader2, Send, Zap, Package, Download,
 } from "lucide-react"
 
 /* ─────────────────────────────────────────────
@@ -34,14 +34,8 @@ function getBillingCopy(isAr) {
         products: "منتج",
         productLimit: "حد المنتجات",
         unlimitedProducts: "منتجات غير محدودة",
-        campaigns: "حملات واتساب",
-        included: "مفعلة",
-        notIncluded: "غير متاحة",
-        choosePlan: "ترقية الخطة",
-        choosePlanDesc: "اختر Pro أو Business لفتح المنتجات غير المحدودة والحملات، ثم اطلب فاتورة يفعّلها المسؤول بعد الدفع.",
+        choosePlanDesc: "اختر Pro أو Business لفتح المنتجات غير المحدودة، ثم اطلب فاتورة يفعّلها المسؤول بعد الدفع.",
         manualInvoice: "فاتورة يدوية بعد الطلب",
-        campaignsIncluded: "حملات واتساب مفعلة",
-        campaignsNotIncluded: "الحملات غير متاحة",
         requestInvoice: "طلب فاتورة",
         invoicePending: "فاتورة في الانتظار",
         currentPlanCta: "الخطة الحالية",
@@ -56,14 +50,8 @@ function getBillingCopy(isAr) {
         products: "produits",
         productLimit: "Limite produits",
         unlimitedProducts: "Produits illimites",
-        campaigns: "Campagnes WhatsApp",
-        included: "Incluses",
-        notIncluded: "Non incluses",
-        choosePlan: "Mettre a niveau",
-        choosePlanDesc: "Choisissez Pro ou Business pour debloquer les produits illimites et les campagnes, puis demandez une facture activee par l'admin apres paiement.",
+        choosePlanDesc: "Choisissez Pro ou Business pour debloquer les produits illimites, puis demandez une facture activee par l'admin apres paiement.",
         manualInvoice: "Facture manuelle apres demande",
-        campaignsIncluded: "Campagnes WhatsApp incluses",
-        campaignsNotIncluded: "Campagnes non incluses",
         requestInvoice: "Demander une facture",
         invoicePending: "Facture en attente",
         currentPlanCta: "Plan actuel",
@@ -98,12 +86,6 @@ function CurrentPlanSummary({ usage, copy, locale }) {
       label: copy.productLimit,
       value: productLimit,
       sub: Number.isInteger(entitlements.productLimit) ? copy.currentPlan : copy.activePlan,
-    },
-    {
-      icon: Megaphone,
-      label: copy.campaigns,
-      value: entitlements.campaignsEnabled ? copy.included : copy.notIncluded,
-      sub: entitlements.campaignsEnabled ? copy.activePlan : copy.choosePlan,
     },
   ]
 
@@ -167,7 +149,6 @@ function PlanRequestCards({ invoices, onRequest, requesting, usage, copy }) {
           Number.isInteger(plan.productLimit)
             ? `${plan.productLimit.toLocaleString(locale)} ${copy.products}`
             : copy.unlimitedProducts,
-          plan.campaignsEnabled ? copy.campaignsIncluded : copy.campaignsNotIncluded,
           copy.manualInvoice,
         ]
 

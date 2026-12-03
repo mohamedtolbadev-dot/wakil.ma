@@ -77,10 +77,13 @@ export async function POST(request) {
     await prisma.verificationToken.delete({ where: { id: record.id } })
 
     // إرسال إيميل ترحيبي للمستخدم الجديد
-    sendWelcomeEmail({ 
+    const welcomeEmailResult = await sendWelcomeEmail({
       to: user.email, 
       name: user.name 
-    }).catch(err => console.error("⚠️ Failed to send welcome email:", err.message))
+    })
+    if (!welcomeEmailResult.success) {
+      console.error("[verify-otp] Welcome email delivery failed:", welcomeEmailResult.error)
+    }
 
     const token = generateToken(user.id)
     const effectivePlan = getEffectivePlan(user)

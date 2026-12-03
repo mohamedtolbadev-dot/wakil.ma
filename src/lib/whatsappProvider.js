@@ -1,4 +1,9 @@
-import { sendTwilioWhatsAppMessage, sendWhatsAppMessage } from "@/lib/whatsapp"
+import {
+  sendTwilioWhatsAppMessage,
+  sendTwilioWhatsAppTemplateMessage,
+  sendWhatsAppMessage,
+  sendWhatsAppTemplateMessage,
+} from "@/lib/whatsapp"
 
 export function hasAgentWhatsAppConfig(agent) {
   if (!agent) return false
@@ -35,6 +40,37 @@ export async function sendAgentWhatsAppMessage(agent, {
       to,
       message: resolvedMediaUrl && type === "image" && message === resolvedMediaUrl ? "" : message,
       mediaUrl: resolvedMediaUrl,
+    })
+  }
+
+  export async function sendAgentWhatsAppTemplate(agent, {
+    to,
+    templateName,
+    language = "fr",
+    contentSid,
+    bodyParameters = [],
+  }) {
+    if (agent?.waProvider === "twilio") {
+      const contentVariables = Object.fromEntries(
+        bodyParameters.map((value, index) => [String(index + 1), String(value ?? "")])
+      )
+      return sendTwilioWhatsAppTemplateMessage({
+        accountSid: agent.twilioAccountSid,
+        authToken: agent.twilioAuthToken,
+        from: agent.twilioPhoneNumber,
+        to,
+        contentSid,
+        contentVariables,
+      })
+    }
+
+    return sendWhatsAppTemplateMessage({
+      phoneId: agent?.whatsappPhoneId,
+      token: agent?.whatsappToken,
+      to,
+      templateName,
+      language,
+      bodyParameters,
     })
   }
 

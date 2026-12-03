@@ -7,14 +7,9 @@ import {
   downloadTwilioMedia,
 } from "@/lib/whatsapp"
 import { processIncomingMessage } from "@/lib/aiAgent"
-import {
-  isMarketingOptOutMessage,
-  markCampaignReplyFromInbound,
-  unsubscribeCustomerFromCampaigns,
-} from "@/lib/campaigns/engagement"
 import { sanitizeInput } from "@/lib/helpers"
 import { normalizePhone } from "@/lib/phone"
-import { decryptAgentSecrets } from "@/lib/secretCrypto"
+import { decryptAgentSecrets, decryptSecret } from "@/lib/secretCrypto"
 import { getTwilioWebhookUrl } from "@/lib/publicAppUrl"
 import { normalizeTwilioPhoneNumber } from "@/lib/twilioAccount"
 
@@ -68,12 +63,6 @@ function isInsideWorkHours(agent, now = new Date()) {
   const [eh, em] = String(agent.workEnd   || "23:59").split(":").map(Number)
   const start = sh * 60 + sm, end = eh * 60 + em
   return start <= end ? cur >= start && cur <= end : cur >= start || cur <= end
-}
-
-function buildOptOutReply(agent) {
-  return String(agent?.language || "").includes("fr")
-    ? "C'est noté. Les messages promotionnels sont arrêtés pour ce numéro."
-    : "صافي، حبسنا الرسائل الترويجية لهاد الرقم."
 }
 
 async function sendReply(agent, to, message) {
@@ -137,6 +126,7 @@ export async function POST(request) {
 
 async function processInbound(agent, incoming) {
   try {
+    const openaiApiKey = decryptSecret(agent.openaiApiKey)
     // dedup بـ MessageSid
     if (incoming.messageId) {
       const exists = await prisma.message.findFirst({
@@ -150,18 +140,6 @@ async function processInbound(agent, incoming) {
       incoming.type === "audio" ? "[رسالة صوتية]" : incoming.text
     )
     if (!sanitizedText) return
-
-    await markCampaignReplyFromInbound({ userId: agent.userId, phone: incoming.from })
-
-    // Opt-out
-    if (isMarketingOptOutMessage(sanitizedText)) {
-      const conversationId = await saveInboundOnly(agent, incoming, sanitizedText)
-      await unsubscribeCustomerFromCampaigns({ userId: agent.userId, phone: incoming.from })
-      const reply = buildOptOutReply(agent)
-      const sent = await sendReply(agent, incoming.from, reply)
-      if (sent.success && conversationId) await saveAgentOnly(conversationId, reply)
-      return
-    }
 
     // Agent غير نشط
     if (!agent.isActive) {
@@ -193,7 +171,7 @@ async function processInbound(agent, incoming) {
           await saveInboundOnly(agent, incoming, sanitizedText)
           return
         }
-        const transcription = await transcribeFromBuffer(downloaded.buffer, downloaded.mimeType)
+        const transcription = await transcribeFromBuffer(downloaded.buffer, downloaded.mimeType, openaiApiKey)
         if (transcription) {
           aiInputText = sanitizeInput(transcription)
           console.log(`[Twilio] Voice transcribed: "${aiInputText.slice(0, 80)}"`)
@@ -215,6 +193,8 @@ async function processInbound(agent, incoming) {
         accountSid: agent.twilioAccountSid,
         authToken:  agent.twilioAuthToken,
         caption,
+        openaiApiKey,
+        model: agent.openaiModel,
       })
 
       if (imageDescription) {
@@ -347,9 +327,8 @@ async function saveAgentOnly(conversationId, content) {
   })
 }
 
-async function transcribeFromBuffer(buffer, mimeType) {
-  const OPENAI_KEY = process.env.OPENAI_API_KEY
-  if (!OPENAI_KEY || !buffer) return null
+async function transcribeFromBuffer(buffer, mimeType, openaiApiKey) {
+  if (!openaiApiKey || !buffer) return null
 
   try {
     const ext = mimeType?.includes("ogg")  ? "ogg"
@@ -367,7 +346,7 @@ async function transcribeFromBuffer(buffer, mimeType) {
 
     const res  = await fetch("https://api.openai.com/v1/audio/transcriptions", {
       method:  "POST",
-      headers: { Authorization: `Bearer ${OPENAI_KEY}` },
+      headers: { Authorization: `Bearer ${openaiApiKey}` },
       body:    form,
     })
     const data = await res.json().catch(() => ({}))
@@ -378,9 +357,8 @@ async function transcribeFromBuffer(buffer, mimeType) {
   }
 }
 
-async function analyzeImageFromUrl({ imageUrl, accountSid, authToken, caption }) {
-  const OPENAI_KEY = process.env.OPENAI_API_KEY
-  if (!OPENAI_KEY || !imageUrl) return null
+async function analyzeImageFromUrl({ imageUrl, accountSid, authToken, caption, openaiApiKey, model = "gpt-4o" }) {
+  if (!openaiApiKey || !imageUrl) return null
 
   try {
     const imgRes = await fetch(imageUrl, {
@@ -397,9 +375,9 @@ async function analyzeImageFromUrl({ imageUrl, accountSid, authToken, caption })
     const dataUrl = `data:${mimeType};base64,${buf.toString("base64")}`
     const res = await fetch("https://api.openai.com/v1/chat/completions", {
       method:  "POST",
-      headers: { Authorization: `Bearer ${OPENAI_KEY}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${openaiApiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: process.env.OPENAI_VISION_MODEL || "gpt-4o-mini",
+        model,
         messages: [
           { role: "system", content: "Describe the product in this image concisely for catalog matching." },
           { role: "user", content: [

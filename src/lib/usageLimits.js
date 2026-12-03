@@ -276,7 +276,7 @@ export async function recordAIUsage({
 export function estimateCostUsd(
   promptTokens = 0,
   completionTokens = 0,
-  model = process.env.OPENAI_MODEL || process.env.AI_MODEL || "gpt-4o"
+  model = "gpt-4o"
 ) {
   const normalizedModel = String(model || "").trim() || "gpt-4o"
   const pricing = MODEL_PRICING_USD_PER_1M[normalizedModel] || MODEL_PRICING_USD_PER_1M["gpt-4o"]

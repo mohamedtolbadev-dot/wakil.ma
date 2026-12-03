@@ -56,6 +56,53 @@ export async function sendTwilioWhatsAppMessage({
   }
 }
 
+export async function sendTwilioWhatsAppTemplateMessage({
+  accountSid,
+  authToken,
+  from,
+  to,
+  contentSid,
+  contentVariables,
+}) {
+  if (!accountSid || !authToken || !from || !to || !/^HX[a-fA-F0-9]{32}$/.test(contentSid || "")) {
+    return { success: false, error: "Missing or invalid Twilio template parameters" }
+  }
+
+  const fromWa = from.startsWith("whatsapp:") ? from : `whatsapp:${from}`
+  const toWa = to.startsWith("whatsapp:") ? to : `whatsapp:${to}`
+  const params = new URLSearchParams({
+    From: fromWa,
+    To: toWa,
+    ContentSid: contentSid,
+    ContentVariables: JSON.stringify(contentVariables || {}),
+  })
+
+  try {
+    const response = await fetch(
+      `${TWILIO_API_URL}/Accounts/${accountSid}/Messages.json`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString("base64")}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: params.toString(),
+      }
+    )
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      const isAuthError = response.status === 401 || data?.code === 20003
+      console.error(`Twilio template error ${response.status}:`, data?.message || data?.code)
+      return { success: false, error: data?.message || "Twilio template error", isAuthError }
+    }
+
+    return { success: true, data, messageSid: data.sid }
+  } catch (error) {
+    console.error("Twilio template send failed:", error?.message || error)
+    return { success: false, error: error?.message || "Twilio template send failed" }
+  }
+}
+
 // ─── Twilio: تحميل ميديا (صوت/صورة) ──────────────────────────
 export async function downloadTwilioMedia({ accountSid, authToken, mediaUrl }) {
   if (!mediaUrl) return null
@@ -675,12 +722,11 @@ export async function downloadWhatsAppMedia({ token, mediaId }) {
   }
 }
 
-export async function analyzeWhatsAppImage({ token, imageId, caption = "" }) {
+export async function analyzeWhatsAppImage({ token, imageId, caption = "", openaiApiKey, model = "gpt-4o" }) {
   if (!token || !imageId) return null
 
-  const openaiApiKey = process.env.OPENAI_API_KEY
   if (!openaiApiKey) {
-    console.warn("⚠️ OPENAI_API_KEY not set - image analysis skipped")
+    console.warn("⚠️ Agent OpenAI API key not set - image analysis skipped")
     return null
   }
 
@@ -711,7 +757,7 @@ export async function analyzeWhatsAppImage({ token, imageId, caption = "" }) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: process.env.OPENAI_VISION_MODEL || "gpt-4o-mini",
+        model,
         messages: [
           {
             role: "system",
@@ -846,15 +892,14 @@ export async function transcribeWhatsAppAudioGoogleLegacy({ token, audioId }) {
   }
 }
 
-export async function transcribeWhatsAppAudio({ token, audioId }) {
+export async function transcribeWhatsAppAudio({ token, audioId, openaiApiKey }) {
   if (!token || !audioId) {
     console.error("❌ transcribeWhatsAppAudio: Missing token or audioId")
     return null
   }
 
-  const openaiApiKey = process.env.OPENAI_API_KEY
   if (!openaiApiKey) {
-    console.warn("⚠️ OPENAI_API_KEY not set - voice transcription skipped")
+    console.warn("⚠️ Agent OpenAI API key not set - voice transcription skipped")
     return null
   }
 
@@ -921,13 +966,12 @@ export async function transcribeWhatsAppAudio({ token, audioId }) {
   }
 }
 
-export async function synthesizeOpenAISpeech({ text }) {
+export async function synthesizeOpenAISpeech({ text, openaiApiKey }) {
   const input = String(text || "").trim()
   if (!input) return null
 
-  const openaiApiKey = process.env.OPENAI_API_KEY
   if (!openaiApiKey) {
-    console.warn("⚠️ OPENAI_API_KEY not set - voice reply skipped")
+    console.warn("⚠️ Agent OpenAI API key not set - voice reply skipped")
     return null
   }
 

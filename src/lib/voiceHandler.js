@@ -44,9 +44,8 @@ export async function downloadWhatsAppAudio(mediaId) {
 // WhatsApp sends ogg/opus — works directly, no conversion needed.
 // Language auto-detection handles Darija, Arabic, French, Arabizi.
 
-export async function transcribeAudio(audioBuffer, mimeType = "audio/ogg") {
-  const OPENAI_KEY = process.env.OPENAI_API_KEY
-  if (!OPENAI_KEY) throw new Error("[voiceHandler] OPENAI_API_KEY not set")
+export async function transcribeAudio(audioBuffer, openaiApiKey, mimeType = "audio/ogg") {
+  if (!openaiApiKey) throw new Error("[voiceHandler] Agent OpenAI API key is required")
 
   // Determine file extension from MIME type
   const ext = mimeType.includes("ogg")  ? "ogg"
@@ -64,7 +63,7 @@ export async function transcribeAudio(audioBuffer, mimeType = "audio/ogg") {
 
   const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
     method: "POST",
-    headers: { Authorization: `Bearer ${OPENAI_KEY}` },
+    headers: { Authorization: `Bearer ${openaiApiKey}` },
     body: formData,
   })
 
@@ -96,9 +95,8 @@ const TTS_VOICE_MAP = {
   auto:    "nova",   // default: nova handles multilingual well
 }
 
-export async function generateSpeech(text, agentLanguage = "auto") {
-  const OPENAI_KEY = process.env.OPENAI_API_KEY
-  if (!OPENAI_KEY) throw new Error("[voiceHandler] OPENAI_API_KEY not set")
+export async function generateSpeech(text, openaiApiKey, agentLanguage = "auto") {
+  if (!openaiApiKey) throw new Error("[voiceHandler] Agent OpenAI API key is required")
 
   // Clean text: remove system tags + markdown + emoji clutter
   const cleaned = text
@@ -123,7 +121,7 @@ export async function generateSpeech(text, agentLanguage = "auto") {
   const res = await fetch("https://api.openai.com/v1/audio/speech", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${OPENAI_KEY}`,
+      Authorization: `Bearer ${openaiApiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({

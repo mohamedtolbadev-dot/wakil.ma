@@ -6,7 +6,6 @@ export const BILLING_PLANS = {
     aiReplies: 100,
     dailyHardCap: 50,
     productLimit: 20,
-    campaignsEnabled: false,
     selfService: false,
   },
   PRO: {
@@ -16,7 +15,6 @@ export const BILLING_PLANS = {
     aiReplies: 5000,
     dailyHardCap: 500,
     productLimit: null,
-    campaignsEnabled: true,
     selfService: true,
   },
   BUSINESS: {
@@ -26,7 +24,6 @@ export const BILLING_PLANS = {
     aiReplies: 12000,
     dailyHardCap: 1200,
     productLimit: null,
-    campaignsEnabled: true,
     selfService: true,
   },
   ENTERPRISE: {
@@ -36,7 +33,6 @@ export const BILLING_PLANS = {
     aiReplies: 50000,
     dailyHardCap: 5000,
     productLimit: null,
-    campaignsEnabled: true,
     selfService: false,
   },
 }
@@ -62,7 +58,6 @@ export function getPlanEntitlements(plan) {
     plan: billingPlan.key,
     aiReplies: billingPlan.aiReplies,
     productLimit: billingPlan.productLimit,
-    campaignsEnabled: Boolean(billingPlan.campaignsEnabled),
   }
 }
 

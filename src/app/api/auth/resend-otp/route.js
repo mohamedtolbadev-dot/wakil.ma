@@ -15,8 +15,11 @@ export async function POST(request) {
       return errorResponse(`fr:Trop de tentatives. Réessayez dans ${Math.ceil(rateLimitResult.retryAfter / 60)} min||ar:حاول مرة أخرى بعد ${Math.ceil(rateLimitResult.retryAfter / 60)} دقيقة`, 429)
     }
 
-    const { email } = await request.json()
-    if (!email) return errorResponse("fr:E-mail requis||ar:البريد الإلكتروني مطلوب", 400)
+    const rawEmail = (await request.json()).email
+    if (typeof rawEmail !== "string" || !rawEmail.trim()) {
+      return errorResponse("fr:E-mail requis||ar:البريد الإلكتروني مطلوب", 400)
+    }
+    const email = rawEmail.trim().toLowerCase()
 
     const existing = await prisma.verificationToken.findFirst({ where: { phone: email } })
     if (!existing) return errorResponse("fr:Aucune inscription trouvée. Recommencez l'inscription.||ar:لم يتم العثور على طلب تسجيل لهذا البريد. أعد التسجيل.", 404)
@@ -29,7 +32,11 @@ export async function POST(request) {
       data:  { code, expiresAt },
     })
 
-    await sendOTPEmail({ to: email, code })
+    const emailResult = await sendOTPEmail({ to: email, code })
+    if (!emailResult.success) {
+      console.error("[resend-otp] Email delivery failed:", emailResult.error)
+      return errorResponse("fr:Impossible d'envoyer le code. Réessayez plus tard||ar:تعذر إرسال رمز التحقق. حاول مرة أخرى لاحقاً", 502)
+    }
 
     const isDev = process.env.NODE_ENV !== "production" && !process.env.EMAIL_USER
     return successResponse({

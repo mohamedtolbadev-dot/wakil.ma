@@ -50,6 +50,17 @@ export function encryptSecret(value) {
   ].join(".")
 }
 
+export function encryptSecretRequired(value) {
+  if (value !== undefined && value !== null && isEncryptedSecret(String(value))) {
+    throw new Error("Secret value uses the encrypted-secret prefix")
+  }
+  const encrypted = encryptSecret(value)
+  if (value && !isEncryptedSecret(encrypted)) {
+    throw new Error("Secret encryption is not configured")
+  }
+  return encrypted
+}
+
 export function decryptSecret(value) {
   if (!value || typeof value !== "string") return value || null
   if (!isEncryptedSecret(value)) return value

@@ -34,8 +34,6 @@ export const siteConfig = {
     "support client WhatsApp",
     "agent commercial IA",
     "intelligence artificielle WhatsApp",
-    "marketing WhatsApp Maroc",
-    "campagnes WhatsApp",
     "dashboard e-commerce",
     "suivi livraison Maroc",
     "catalogue produits WhatsApp",
@@ -63,7 +61,6 @@ export const siteConfig = {
     "الدفع عند الاستلام المغرب",
     "وكيل مبيعات ذكي",
     "خدمة العملاء واتساب",
-    "حملات واتساب",
     "برنامج إدارة المبيعات",
     "الرد التلقائي واتساب",
     "مساعد مبيعات بالذكاء الاصطناعي"
@@ -161,12 +158,12 @@ export const pageMetadata = {
     fr: {
       title: "Fonctionnalites WhatsApp pour e-commerce au Maroc",
       description:
-        "Decouvrez les fonctionnalites Wakil.ma: agent IA WhatsApp, catalogue produits, conversations, commandes, clients, livraison CSV, campagnes et analytics.",
+        "Decouvrez les fonctionnalites Wakil.ma: agent IA WhatsApp, catalogue produits, conversations, commandes, clients, livraison CSV et analytics.",
     },
     ar: {
       title: "مميزات وكيل لإدارة البيع على واتساب",
       description:
-        "اكتشف مميزات Wakil.ma: وكيل ذكاء اصطناعي على واتساب، كاتالوغ المنتجات، المحادثات، الطلبيات، العملاء، التوصيل CSV، الحملات والتحليلات.",
+        "اكتشف مميزات Wakil.ma: وكيل ذكاء اصطناعي على واتساب، كاتالوغ المنتجات، المحادثات، الطلبيات، العملاء، التوصيل CSV والتحليلات.",
     },
     path: "/features",
   },
@@ -175,12 +172,12 @@ export const pageMetadata = {
     fr: {
       title: "Tarifs et forfaits WhatsApp Business au Maroc",
       description:
-        "Decouvrez les tarifs Wakil.ma: forfait gratuit, Pro (199 DH/mois), Business (399 DH/mois) et Enterprise. Agent IA WhatsApp, produits illimites et campagnes.",
+        "Decouvrez les tarifs Wakil.ma: forfait gratuit, Pro (199 DH/mois), Business (399 DH/mois) et Enterprise. Agent IA WhatsApp et produits illimites.",
     },
     ar: {
       title: "أسعار وباقات واتساب بيزنس في المغرب",
       description:
-        "اكتشف أسعار Wakil.ma: باقة مجانية، Pro (199 درهم/شهر)، Business (399 درهم/شهر) وEnterprise. وكيل ذكاء اصطناعي، منتجات غير محدودة وحملات.",
+        "اكتشف أسعار Wakil.ma: باقة مجانية، Pro (199 درهم/شهر)، Business (399 درهم/شهر) وEnterprise. وكيل ذكاء اصطناعي ومنتجات غير محدودة.",
     },
     path: "/pricing",
   },
@@ -274,12 +271,6 @@ export const pageMetadata = {
     fr: { title: "Analytiques", description: "Analysez les ventes, commandes, clients et performances de l'agent IA." },
     ar: { title: "التحليلات", description: "حلل المبيعات والطلبيات والعملاء وأداء وكيل الذكاء الاصطناعي." },
     path: "/dashboard/analytics",
-    noIndex: true,
-  },
-  campaigns: {
-    fr: { title: "Campagnes", description: "Gerez vos campagnes WhatsApp et vos segments clients." },
-    ar: { title: "الحملات", description: "أدر حملات واتساب وشرائح العملاء." },
-    path: "/dashboard/campaigns",
     noIndex: true,
   },
   invoices: {

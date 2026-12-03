@@ -42,7 +42,6 @@ const copy = {
           { text: "Gestion produits (jusqu'a 20)", included: true },
           { text: "Commandes manuelles", included: true },
           { text: "Suivi commandes simple", included: true },
-          { text: "Campagnes WhatsApp", included: false },
           { text: "Statistiques avancees", included: false },
           { text: "Support prioritaire", included: false },
         ],
@@ -59,7 +58,6 @@ const copy = {
         ctaHref: "/register",
         features: [
           { text: "Tout ce qui est gratuit", included: true },
-          { text: "Campagnes WhatsApp (500/jour)", included: true },
           { text: "Statistiques avancees", included: true },
           { text: "Produits illimites", included: true },
           { text: "Messages vocaux + images", included: true },
@@ -80,7 +78,6 @@ const copy = {
         features: [
           { text: "Tout ce qui est en Pro", included: true },
           { text: "12 000 reponses IA / mois", included: true },
-          { text: "Campagnes WhatsApp (1200/jour)", included: true },
           { text: "API Webhook personnalise", included: true },
           { text: "Rapports mensuels", included: true },
           { text: "Support prioritaire", included: true },
@@ -100,7 +97,6 @@ const copy = {
         features: [
           { text: "Tout ce qui est en Business", included: true },
           { text: "50 000 reponses IA / mois", included: true },
-          { text: "Campagnes illimitees", included: true },
           { text: "API complete personnalisee", included: true },
           { text: "Hebergement dedie", included: true },
           { text: "Support 24/7 par telephone", included: true },
@@ -144,7 +140,6 @@ const copy = {
           { text: "إدارة منتجات (حتى 20)", included: true },
           { text: "طلبيات يدوية", included: true },
           { text: "تتبع طلبيات بسيط", included: true },
-          { text: "حملات واتساب", included: false },
           { text: "إحصائيات متقدمة", included: false },
           { text: "دعم أولوي", included: false },
         ],
@@ -161,7 +156,6 @@ const copy = {
         ctaHref: "/register",
         features: [
           { text: "كل شيء في المجاني", included: true },
-          { text: "حملات واتساب (500/يوم)", included: true },
           { text: "إحصائيات متقدمة", included: true },
           { text: "إدارة منتجات غير محدودة", included: true },
           { text: "رسائل صوتية + صور", included: true },
@@ -182,7 +176,6 @@ const copy = {
         features: [
           { text: "كل شيء في Pro", included: true },
           { text: "12,000 رد AI / شهر", included: true },
-          { text: "حملات واتساب (1,200/يوم)", included: true },
           { text: "API Webhook مخصص", included: true },
           { text: "تقارير شهرية", included: true },
           { text: "دعم أولوي", included: true },
@@ -202,7 +195,6 @@ const copy = {
         features: [
           { text: "كل شيء في Business", included: true },
           { text: "50,000 رد AI / شهر", included: true },
-          { text: "حملات غير محدودة", included: true },
           { text: "API كامل مخصص", included: true },
           { text: "استضافة مخصصة", included: true },
           { text: "دعم 24/7 هاتفي", included: true },
@@ -247,7 +239,6 @@ Object.assign(copy, {
           { text: "Agent IA WhatsApp", included: true },
           { text: "Catalogue, conversations et commandes", included: true },
           { text: "Clients, analytics et livraison CSV", included: true },
-          { text: "Campagnes WhatsApp avec templates Meta", included: true },
           { text: "Quota IA plus eleve", included: false },
           { text: "Activation de plan payant", included: false },
         ],
@@ -341,7 +332,6 @@ Object.assign(copy, {
           { text: "وكيل AI على واتساب", included: true },
           { text: "الكاتالوغ، المحادثات والطلبيات", included: true },
           { text: "العملاء، التحليلات وCSV التوصيل", included: true },
-          { text: "حملات واتساب بقوالب Meta", included: true },
           { text: "كوطا AI أكبر", included: false },
           { text: "تفعيل باقة مدفوعة", included: false },
         ],
@@ -423,7 +413,7 @@ Object.assign(copy, {
     subtitle:
       "Commencez gratuitement et augmentez votre quota mensuel de reponses IA quand le volume WhatsApp grandit.",
     footerText: "Agent de vente AI sur WhatsApp, concu pour les boutiques marocaines.",
-    note: "Limites appliquees automatiquement: quota mensuel de reponses IA, 20 produits en Gratuit, campagnes reservees aux plans payants.",
+    note: "Limites appliquees automatiquement: quota mensuel de reponses IA et 20 produits en Gratuit.",
     plans: [
       {
         key: "FREE",
@@ -439,7 +429,6 @@ Object.assign(copy, {
           { text: "Catalogue jusqu'a 20 produits", included: true },
           { text: "Conversations, commandes et clients", included: true },
           { text: "Analytics et livraison CSV", included: true },
-          { text: "Campagnes WhatsApp avec templates Meta", included: false },
           { text: "Quota IA plus eleve", included: false },
         ],
       },
@@ -456,7 +445,6 @@ Object.assign(copy, {
           { text: "Tout ce qui est en Gratuit", included: true },
           { text: "Quota IA mensuel augmente", included: true },
           { text: "Produits illimites", included: true },
-          { text: "Campagnes WhatsApp avec templates Meta", included: true },
           { text: "Messages vocaux et analyse d'images", included: true },
           { text: "Facture manuelle apres demande", included: true },
         ],
@@ -473,7 +461,6 @@ Object.assign(copy, {
         features: [
           { text: "Tout ce qui est en Pro", included: true },
           { text: "12 000 reponses IA / mois", included: true },
-          { text: "Produits et campagnes actives", included: true },
           { text: "Suivi usage et cout IA estime", included: true },
           { text: "Activation par facture manuelle", included: true },
           { text: "Accompagnement avance sur demande", included: true },
@@ -517,7 +504,7 @@ Object.assign(copy, {
     subtitle:
       "ابدأ مجاناً، وزد الكوطا الشهرية ديال ردود AI ملي يكبر حجم رسائل واتساب عندك.",
     footerText: "وكيل مبيعات AI على واتساب، معمول للمتاجر المغربية.",
-    note: "الحدود المطبقة آلياً: كوطا ردود AI الشهرية، 20 منتج في المجاني، والحملات للخطط المدفوعة.",
+    note: "الحدود المطبقة آلياً: كوطا ردود AI الشهرية و20 منتج في المجاني.",
     plans: [
       {
         key: "FREE",
@@ -533,7 +520,6 @@ Object.assign(copy, {
           { text: "كاتالوغ حتى 20 منتج", included: true },
           { text: "المحادثات، الطلبيات والعملاء", included: true },
           { text: "التحليلات وCSV التوصيل", included: true },
-          { text: "حملات واتساب بقوالب Meta", included: false },
           { text: "كوطا AI أكبر", included: false },
         ],
       },
@@ -550,7 +536,6 @@ Object.assign(copy, {
           { text: "كل ما في المجاني", included: true },
           { text: "كوطا AI شهرية أكبر", included: true },
           { text: "منتجات غير محدودة", included: true },
-          { text: "حملات واتساب بقوالب Meta", included: true },
           { text: "رسائل صوتية وتحليل الصور", included: true },
           { text: "فاتورة يدوية بعد الطلب", included: true },
         ],
@@ -567,7 +552,6 @@ Object.assign(copy, {
         features: [
           { text: "كل ما في Pro", included: true },
           { text: "12,000 رد AI / شهر", included: true },
-          { text: "منتجات وحملات نشيطة", included: true },
           { text: "تتبع الاستهلاك وتقدير تكلفة AI", included: true },
           { text: "تفعيل عبر فاتورة يدوية", included: true },
           { text: "مواكبة متقدمة عند الحاجة", included: true },

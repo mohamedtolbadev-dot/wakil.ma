@@ -6,14 +6,9 @@ import {
 } from "@/lib/whatsapp"
 import { sendAgentWhatsAppMessage } from "@/lib/whatsappProvider"
 import { processIncomingMessage } from "@/lib/aiAgent"
-import {
-  isMarketingOptOutMessage,
-  markCampaignReplyFromInbound,
-  unsubscribeCustomerFromCampaigns,
-} from "@/lib/campaigns/engagement"
 import { sanitizeInput } from "@/lib/helpers"
 import { normalizePhone } from "@/lib/phone"
-import { decryptAgentSecrets } from "@/lib/secretCrypto"
+import { decryptAgentSecrets, decryptSecret } from "@/lib/secretCrypto"
 import crypto from "crypto"
 
 const PROFILE_NAME_SENTENCE_RE = /\b(?:rah|ra|rani|hani|sift|syft|siftlik|syftlik|siftlek|smyti|smiti|smiyti|smitiya|name|nom|sent|send|already|deja|déjà|عطيتك|رسلت|رسلتلك|صيفطت|صيفطتلك|سميتي|الاسم|الإسم|قبل|من\s*قبل|راه|ها|هادي|هدا)\b/i
@@ -225,14 +220,6 @@ function isInsideWorkHours(agent, now = new Date()) {
   return currentTime >= workStartMinutes || currentTime <= workEndMinutes
 }
 
-function buildOptOutConfirmation(agent) {
-  if (String(agent?.language || "").toLowerCase().includes("fr")) {
-    return "C'est noté. Les messages promotionnels sont arrêtés pour ce numéro."
-  }
-
-  return "صافي، حبسنا الرسائل الترويجية لهاد الرقم."
-}
-
 export async function GET(request) {
   const { searchParams } = new URL(request.url)
 
@@ -312,6 +299,7 @@ export async function POST(request) {
           console.log(`[${maskedIncomingPhone}] no agent for phoneId ${incoming.phoneId}`)
           return
         }
+        const openaiApiKey = decryptSecret(agent.openaiApiKey)
 
         const incomingMediaId = incoming.mediaId || incoming.audioId || null
         const messageText = incoming.type === "audio"
@@ -320,45 +308,6 @@ export async function POST(request) {
         const sanitizedText = sanitizeInput(messageText)
         if (!sanitizedText) {
           console.log(`[${maskedIncomingPhone}] empty inbound skipped after sanitization`)
-          return
-        }
-
-        await markCampaignReplyFromInbound({
-          userId: agent.userId,
-          phone: incoming.from,
-        })
-
-        if (isMarketingOptOutMessage(sanitizedText)) {
-          const saved = await saveInboundWithoutAi({
-            agent,
-            incoming,
-            messageText: sanitizedText,
-            whatsappMediaId: incomingMediaId,
-          })
-
-          if (saved?.duplicate) {
-            return
-          }
-
-          await unsubscribeCustomerFromCampaigns({
-            userId: agent.userId,
-            phone: incoming.from,
-          })
-
-          const confirmationMessage = buildOptOutConfirmation(agent)
-          const optOutSent = await sendAgentWhatsAppMessage(agent, {
-            to: incoming.from,
-            message: confirmationMessage,
-          })
-
-          if (optOutSent.success && saved?.conversation?.id) {
-            await saveAgentConversationReply({
-              conversationId: saved.conversation.id,
-              content: confirmationMessage,
-            })
-          }
-
-          console.log(`[${maskedIncomingPhone}] marketing opt-out handled`)
           return
         }
 
@@ -419,6 +368,7 @@ export async function POST(request) {
             const transcription = await transcribeWhatsAppAudio({
               token: agent.whatsappToken,
               audioId: incoming.audioId,
+              openaiApiKey,
             })
 
             if (transcription) {
@@ -449,6 +399,8 @@ export async function POST(request) {
             token: agent.whatsappToken,
             imageId: incoming.mediaId,
             caption: imageCaption,
+            openaiApiKey,
+            model: agent.openaiModel,
           })
 
           if (imageDescription) {

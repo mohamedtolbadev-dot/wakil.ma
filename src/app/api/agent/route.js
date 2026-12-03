@@ -7,6 +7,12 @@ import {
 } from "@/lib/response"
 import { decryptAgentSecrets, encryptSecret } from "@/lib/secretCrypto"
 
+function agentResponse(agent) {
+  const safeAgent = decryptAgentSecrets(agent)
+  delete safeAgent.openaiApiKey
+  return safeAgent
+}
+
 const ALLOWED_AGENT_LANGUAGES = new Set(["auto", "darija", "arabic", "french"])
 const ALLOWED_REPLY_DELAY_MODES = new Set(["instant", "short", "natural", "custom"])
 const ALLOWED_WA_PROVIDERS = new Set(["meta", "twilio"])
@@ -60,7 +66,7 @@ export async function GET(request) {
 
     if (!agent) return errorResponse("Agent غير موجود", 404)
 
-    return successResponse(decryptAgentSecrets(agent))
+    return successResponse(agentResponse(agent))
   } catch (error) {
     console.error("GET agent error:", error)
     return errorResponse("خطأ في جلب Agent", 500)
@@ -160,7 +166,7 @@ export async function PUT(request) {
       }
     })
 
-    return successResponse(decryptAgentSecrets(agent))
+    return successResponse(agentResponse(agent))
   } catch (error) {
     console.error("PUT agent error:", error)
     return errorResponse("خطأ في تحديث Agent", 500)

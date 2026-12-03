@@ -52,6 +52,7 @@ export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url)
     const status = searchParams.get("status")
+    const confirmationStatus = searchParams.get("confirmationStatus")
     const search = searchParams.get("search") || ""
     const draftParam = searchParams.get("draft")  // "true" | "false" | null
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10))
@@ -60,6 +61,20 @@ export async function GET(request) {
 
     const where = { userId: user.id }
     if (status) where.status = status
+    if (confirmationStatus) {
+      const allowedConfirmationStatuses = [
+        "NOT_REQUIRED",
+        "NOT_STARTED",
+        "WAITING",
+        "CONFIRMED",
+        "CANCELLED",
+        "NO_RESPONSE",
+      ]
+      if (!allowedConfirmationStatuses.includes(confirmationStatus)) {
+        return errorResponse("حالة التأكيد غير صالحة", 400)
+      }
+      where.confirmationStatus = confirmationStatus
+    }
     if (draftParam === "true") where.isDraft = true
     if (draftParam === "false") where.isDraft = false
     if (search) {

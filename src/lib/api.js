@@ -261,54 +261,6 @@ export const notificationsAPI = {
     }),
 }
 
-// Campaigns APIs
-export const campaignsAPI = {
-  getAll: () => fetchAPI("/api/campaigns"),
-  getById: (id) => fetchAPI(`/api/campaigns/${id}`),
-  create: (data) =>
-    fetchAPI("/api/campaigns", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-  update: (id, data) =>
-    fetchAPI(`/api/campaigns/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(data),
-    }),
-  preview: (data) =>
-    fetchAPI("/api/campaigns/preview", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-  dispatch: (id) =>
-    fetchAPI(`/api/campaigns/${id}/dispatch`, {
-      method: "POST",
-    }),
-  restart: (id) =>
-    fetchAPI(`/api/campaigns/${id}/restart`, {
-      method: "POST",
-    }),
-  delete: (id) =>
-    fetchAPI(`/api/campaigns/${id}`, {
-      method: "DELETE",
-    }),
-  getTemplates: () => fetchAPI("/api/campaigns/templates"),
-  createTemplate: (data) =>
-    fetchAPI("/api/campaigns/templates", {
-      method: "POST",
-      body: JSON.stringify(data),
-    }),
-  updateTemplate: (id, data) =>
-    fetchAPI(`/api/campaigns/templates/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(data),
-    }),
-  deleteTemplate: (id) =>
-    fetchAPI(`/api/campaigns/templates/${id}`, {
-      method: "DELETE",
-    }),
-}
-
 // WhatsApp APIs
 export const whatsappAPI = {
   connect: (data) =>

@@ -9,7 +9,7 @@ import {
   Plus, Search, Trash2, ShoppingBag, Eye, EyeOff,
   Package, Tag, Loader2, ImageIcon, X, Pencil,
   Maximize2, AlertCircle, AlertTriangle, RefreshCw, ChevronDown,
-  Link2, Sparkles, Download, Megaphone, Video,
+  Link2, Sparkles, Download, Video,
 } from "lucide-react"
 import { useLanguage } from "@/contexts/LanguageContext"
 
@@ -492,13 +492,11 @@ function productInsightLabel(insight, language) {
   const ar = {
     restock: "طلب موجود: زيد المخزون",
     reactivate: "كاين اهتمام: فعّلو",
-    launch_campaign: "فرصة حملة",
     watch_demand: "اهتمام من الزبناء",
   }
   const fr = {
     restock: "Demande: réapprovisionner",
     reactivate: "Intérêt: réactiver",
-    launch_campaign: "Opportunité campagne",
     watch_demand: "Intérêt clients",
   }
   return (language === "ar" ? ar : fr)[insight.action] || null
@@ -521,7 +519,7 @@ function ProductInsightBadge({ insight }) {
   )
 }
 
-function ProductCard({ product, onDetails, onEdit, onToggle, onDelete, onNotify, delay = 0 }) {
+function ProductCard({ product, onDetails, onEdit, onToggle, onDelete, delay = 0 }) {
   const { t, language } = useLanguage()
   const [visible, setVisible] = useState(false)
   useEffect(() => {
@@ -540,8 +538,6 @@ function ProductCard({ product, onDetails, onEdit, onToggle, onDelete, onNotify,
 
   const mainImage = images[0] || null
   const mainVideo = videos[0] || null
-  const notifyLabel = language === "ar" ? "إطلاق حملة" : "Campagne"
-
   return (
     <div
       className={cn(
@@ -630,7 +626,6 @@ function ProductCard({ product, onDetails, onEdit, onToggle, onDelete, onNotify,
             {[
               { icon: Maximize2, onClick: () => onDetails(product), title: t('common.details'),         hoverCls: "hover:text-brand-600" },
               { icon: Pencil,    onClick: () => onEdit(product),    title: t('common.edit'),             hoverCls: "hover:text-foreground" },
-              { icon: Megaphone, onClick: () => onNotify(product),  title: notifyLabel,                  hoverCls: "hover:text-brand-600" },
               { icon: product.isActive ? EyeOff : Eye, onClick: () => onToggle(product.id), title: t('products.toggle_active'), hoverCls: "hover:text-foreground" },
               { icon: Trash2,    onClick: () => onDelete(product.id), title: t('common.delete'),         hoverCls: "hover:text-red-500" },
             ].map(({ icon: Ico, onClick, title, hoverCls }) => (
@@ -647,8 +642,8 @@ function ProductCard({ product, onDetails, onEdit, onToggle, onDelete, onNotify,
 }
 
 /* ─────────────── Details Content ─────────────── */
-function DetailsContent({ product, onClose, onEdit, onDelete, onLightbox, onNotify }) {
-  const { t, language } = useLanguage()
+function DetailsContent({ product, onClose, onEdit, onDelete, onLightbox }) {
+  const { t } = useLanguage()
   const images = (() => {
     try { return product.images ? JSON.parse(product.images) : [] }
     catch { return [] }
@@ -662,8 +657,6 @@ function DetailsContent({ product, onClose, onEdit, onDelete, onLightbox, onNoti
     catch { return [] }
   })()
   const hasSale = product.salePrice != null && product.salePrice < product.price
-  const notifyLabel = language === "ar" ? "إطلاق حملة" : "Campagne"
-
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -795,12 +788,6 @@ function DetailsContent({ product, onClose, onEdit, onDelete, onLightbox, onNoti
         </button>
         <button onClick={onClose} className="flex-1 px-4 py-2 border border-border rounded-lg text-[14px] font-medium hover:bg-secondary transition-colors duration-200">
           {t('common.close')}
-        </button>
-        <button
-          onClick={() => { onNotify?.(product); onClose() }}
-          className="flex items-center justify-center gap-1.5 px-4 py-2 border border-brand-300 text-brand-700 dark:text-brand-300 rounded-lg text-[14px] font-semibold hover:bg-brand-600/10 transition-colors duration-200"
-        >
-          <Megaphone size={14} /> {notifyLabel}
         </button>
         <button onClick={() => { onEdit(product); onClose() }}
           className="flex-1 flex items-center justify-center gap-1.5 px-4 py-2 bg-brand-600 text-white rounded-lg text-[14px] font-semibold hover:bg-brand-800 transition-colors duration-200 shadow-sm">
@@ -1128,11 +1115,6 @@ export default function ProductsPage() {
     })
   }
 
-  const goToCampaigns = (product) => {
-    if (!product?.id) return
-    router.push(`/dashboard/campaigns?productId=${product.id}`)
-  }
-
   const handleSaveEdit = async () => {
     if (!editingProduct) return
     setFormError(null)
@@ -1436,7 +1418,7 @@ export default function ProductsPage() {
               <X size={20} />
             </button>
             <div className="p-4 sm:p-5">
-              <DetailsContent product={detailsProduct} onClose={() => setDetailsProduct(null)} onEdit={startEdit} onDelete={handleDelete} onLightbox={setLightboxImage} onNotify={goToCampaigns} />
+              <DetailsContent product={detailsProduct} onClose={() => setDetailsProduct(null)} onEdit={startEdit} onDelete={handleDelete} onLightbox={setLightboxImage} />
             </div>
           </div>
         </div>
@@ -1549,7 +1531,7 @@ export default function ProductsPage() {
             <ProductCard
               key={product.id} product={product} delay={idx * 50}
               onDetails={setDetailsProduct} onEdit={startEdit}
-              onToggle={handleToggle} onDelete={handleDelete} onNotify={goToCampaigns}
+              onToggle={handleToggle} onDelete={handleDelete}
             />
           ))}
           <div

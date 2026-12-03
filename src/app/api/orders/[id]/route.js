@@ -71,7 +71,28 @@ export async function GET(request, { params }) {
   try {
     const order = await prisma.order.findFirst({
       where: { id, userId: user.id },
-      include: { customer: { select: { name: true, phone: true, tag: true } } },
+      include: {
+        customer: { select: { name: true, phone: true, tag: true } },
+        conversation: {
+          select: {
+            id: true,
+            messages: {
+              orderBy: { createdAt: "asc" },
+              select: { id: true, role: true, content: true, createdAt: true },
+            },
+          },
+        },
+        googleSheetsLink: {
+          select: {
+            externalOrderId: true,
+            sheetRowNumber: true,
+            syncState: true,
+            lastSyncedAt: true,
+            lastError: true,
+            integration: { select: { name: true, lastSyncAt: true } },
+          },
+        },
+      },
     })
     if (!order) return errorResponse("الطلبية غير موجودة", 404)
     return successResponse(withOrderConfidence(order))

@@ -8,7 +8,6 @@ import {
   Brain,
   CheckCircle2,
   FileSpreadsheet,
-  Megaphone,
   MessageCircle,
   MessageSquare,
   PackageCheck,
@@ -38,7 +37,7 @@ const copy = {
     eyebrow: "Plateforme WhatsApp pour e-commerce marocain",
     title: "Tous les outils Wakil.ma pour vendre, confirmer et suivre vos commandes WhatsApp",
     subtitle:
-      "Centralisez votre catalogue, vos conversations, l'agent IA, les commandes, les clients, les campagnes et le suivi livraison dans un seul espace.",
+      "Centralisez votre catalogue, vos conversations, l'agent IA, les commandes, les clients et le suivi livraison dans un seul espace.",
     primaryCta: "Creer un compte",
     secondaryCta: "Voir l'agent IA",
     proof: ["Agent IA configure par boutique", "Commandes et clients synchronises", "Export CSV livraison et tracking"],
@@ -102,13 +101,6 @@ const copy = {
         points: ["Export livraison", "Import tracking", "Mise a jour en masse"],
       },
       {
-        key: "campaigns",
-        icon: Megaphone,
-        title: "Campagnes WhatsApp",
-        text: "Preparez des campagnes avec templates, segments et suivi pour relancer vos clients proprement.",
-        points: ["Templates Meta", "Segments clients", "Suivi des envois"],
-      },
-      {
         key: "analytics",
         icon: BarChart3,
         title: "Analytics",
@@ -143,7 +135,7 @@ const copy = {
     eyebrow: "منصة واتساب للمتاجر المغربية",
     title: "كل أدوات Wakil.ma باش تبيع، تأكد وتتابع طلبيات واتساب",
     subtitle:
-      "جمع الكاتالوغ، المحادثات، وكيل AI، الطلبيات، العملاء، الحملات وتتبع التوصيل فمساحة وحدة واضحة.",
+      "جمع الكاتالوغ، المحادثات، وكيل AI، الطلبيات، العملاء وتتبع التوصيل فمساحة وحدة واضحة.",
     primaryCta: "أنشئ حساب",
     secondaryCta: "شوف وكيل AI",
     proof: ["وكيل AI مضبوط على المتجر", "الطلبيات والعملاء مربوطين", "Export CSV للتوصيل والتتبع"],
@@ -207,13 +199,6 @@ const copy = {
         points: ["Export للتوصيل", "Import للتتبع", "تحديث جماعي"],
       },
       {
-        key: "campaigns",
-        icon: Megaphone,
-        title: "حملات واتساب",
-        text: "وجد حملات بالقوالب، الشرائح والتتبع باش ترجع تتواصل مع العملاء بطريقة منظمة.",
-        points: ["Templates Meta", "شرائح العملاء", "تتبع الإرسال"],
-      },
-      {
         key: "analytics",
         icon: BarChart3,
         title: "التحليلات",
@@ -251,7 +236,7 @@ Object.assign(copy, {
     eyebrow: "منصة واتساب للمتاجر المغربية",
     title: "كل أدوات Wakil.ma للبيع وتأكيد وتتبع طلبيات واتساب",
     subtitle:
-      "جمع الكاتالوغ، المحادثات، وكيل AI، الطلبيات، العملاء، الحملات وتتبع التوصيل في مساحة واحدة واضحة.",
+      "جمع الكاتالوغ، المحادثات، وكيل AI، الطلبيات، العملاء وتتبع التوصيل في مساحة واحدة واضحة.",
     primaryCta: "أنشئ حساب",
     secondaryCta: "شوف وكيل AI",
     proof: ["وكيل AI مضبوط على المتجر", "الطلبيات والعملاء مربوطين", "Export CSV للتوصيل والتتبع"],
@@ -313,13 +298,6 @@ Object.assign(copy, {
         title: "التوصيل CSV والتتبع",
         text: "خرج الطلبيات المؤكدة، دخل أرقام التتبع وصيفط إشعارات واتساب حسب القوالب ديالك.",
         points: ["Export للتوصيل", "Import للتتبع", "تحديث جماعي"],
-      },
-      {
-        key: "campaigns",
-        icon: Megaphone,
-        title: "حملات واتساب",
-        text: "وجد حملات بالقوالب، الشرائح والتتبع باش ترجع تتواصل مع العملاء بطريقة منظمة.",
-        points: ["Templates Meta", "شرائح العملاء", "تتبع الإرسال"],
       },
       {
         key: "analytics",

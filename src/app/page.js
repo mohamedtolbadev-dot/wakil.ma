@@ -14,7 +14,7 @@ import {
   Phone, ChevronDown, X, ShoppingBag,
   ChevronLeft, ChevronRight, Upload, Truck, MapPin,
   ClipboardCheck, PlayCircle,
-  Mail, Send,
+  Send,
 } from "lucide-react"
 
 // ═══════════════════════════════════════════════════════════
@@ -61,7 +61,6 @@ const CONTENT = {
       { icon: Brain, titleKey: "feat6_title", descKey: "feat6_desc" },
       { icon: MessageCircle, titleKey: "feat7_title", descKey: "feat7_desc" },
       { icon: Phone, titleKey: "feat8_title", descKey: "feat8_desc" },
-      { icon: Mail, titleKey: "feat9_title", descKey: "feat9_desc" },
       { icon: Shield, titleKey: "feat10_title", descKey: "feat10_desc" },
       { icon: BarChart3, titleKey: "feat11_title", descKey: "feat11_desc" },
     ],

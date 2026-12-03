@@ -48,7 +48,11 @@ export async function POST(request) {
       },
     })
 
-    await sendOTPEmail({ to: email, code })
+    const emailResult = await sendOTPEmail({ to: email, code })
+    if (!emailResult.success) {
+      console.error("[send-otp] Email delivery failed:", emailResult.error)
+      return errorResponse("fr:Impossible d'envoyer le code. Réessayez plus tard||ar:تعذر إرسال رمز التحقق. حاول مرة أخرى لاحقاً", 502)
+    }
 
     const [localPart, domain] = email.split("@")
     const masked = localPart.slice(0, 2) + "***@" + domain

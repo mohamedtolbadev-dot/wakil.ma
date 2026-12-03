@@ -10,10 +10,6 @@ export async function DELETE(request) {
 
   try {
     await prisma.$transaction(async (tx) => {
-      const campaigns = await tx.campaign.findMany({
-        where: { userId: user.id },
-        select: { id: true },
-      })
       const conversations = await tx.conversation.findMany({
         where: { userId: user.id },
         select: { id: true },
@@ -23,22 +19,8 @@ export async function DELETE(request) {
         select: { id: true },
       })
 
-      const campaignIds = campaigns.map((campaign) => campaign.id)
       const conversationIds = conversations.map((conversation) => conversation.id)
       const customerIds = customers.map((customer) => customer.id)
-
-      if (campaignIds.length) {
-        await tx.campaignRecipient.deleteMany({
-          where: { campaignId: { in: campaignIds } },
-        })
-      }
-
-      if (customerIds.length) {
-        await tx.campaignRecipient.updateMany({
-          where: { customerId: { in: customerIds } },
-          data: { customerId: null },
-        })
-      }
 
       if (conversationIds.length) {
         await tx.message.deleteMany({
@@ -56,8 +38,6 @@ export async function DELETE(request) {
         await tx.agent.delete({ where: { id: agent.id } })
       }
 
-      await tx.campaign.deleteMany({ where: { userId: user.id } })
-      await tx.campaignTemplate.deleteMany({ where: { userId: user.id } })
       await tx.order.deleteMany({ where: { userId: user.id } })
       await tx.conversation.deleteMany({ where: { userId: user.id } })
       await tx.customer.deleteMany({ where: { userId: user.id } })
