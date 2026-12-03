@@ -17,7 +17,12 @@ export async function GET(request) {
     const [account, integrations] = await Promise.all([
       prisma.googleSheetsAccount.findUnique({
         where: { userId: user.id },
-        select: { id: true, googleEmail: true, connectedAt: true },
+        select: {
+          id: true,
+          googleEmail: true,
+          connectedAt: true,
+          refreshTokenEncrypted: true,
+        },
       }),
       prisma.googleSheetsIntegration.findMany({
         where: { userId: user.id },
@@ -50,7 +55,14 @@ export async function GET(request) {
     ])
 
     return successResponse({
-      account: account ? { ...account, connected: true } : { connected: false },
+      account: account
+        ? {
+            id: account.id,
+            googleEmail: account.googleEmail,
+            connectedAt: account.connectedAt,
+            connected: Boolean(account.refreshTokenEncrypted),
+          }
+        : { connected: false },
       integrations,
     })
   } catch (error) {
